@@ -50,13 +50,17 @@
   App.pages.penemuan = function (id) {
     if (id) return missionPage(id);
     const cards = App.missions().map((m) => {
-      const done = C.countDone(App.stagesDone(App.state.disc[m.id]), TOTAL);
-      return `<a class="card card-link teal" href="#/penemuan/${m.id}">
-        <div class="row-between"><span class="chip info">${esc(m.fase)}</span>${done === TOTAL ? '<span class="chip ok">Tuntas</span>' : ""}</div>
-        <h3 style="margin-top:10px">${esc(m.judul)}</h3>
-        <p class="small muted">${esc(m.ringkas)}</p>
-        <p class="small"><strong>Tema:</strong> ${esc(m.tema)}</p>
-        <p class="small muted">${done}/${TOTAL} tahap</p>${App.progressBar(done, TOTAL, "Progres " + m.judul)}
+      const st = App.state.disc[m.id];
+      const done = C.countDone(App.stagesDone(st), TOTAL);
+      const cta = done === TOTAL ? "Lihat hasil" : done || (st && Object.keys(st).length) ? "Lanjutkan" : "Mulai misi";
+      return `<a class="card card-link act-card ${m.custom ? "custom" : ""}" href="#/penemuan/${esc(m.id)}">
+        <div class="act-head"><span class="act-icon" aria-hidden="true">${esc(m.ikon || "🔎")}</span><span class="chip">${done === TOTAL ? "✓ Tuntas" : esc(m.fase)}</span></div>
+        <div class="act-body">
+          <span class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">${esc(m.tema)}</span>
+          <h3>${esc(m.judul)}</h3>
+          <p class="small muted" style="margin:0">${esc(m.ringkas)}</p>
+          <div class="act-foot">${App.stageDots(st, TOTAL)}<span class="small muted">${done}/${TOTAL} tahap</span><span class="act-cta">${cta} →</span></div>
+        </div>
       </a>`;
     }).join("");
     return `<div class="page-head"><h1>Misi Penemuan (Discovery)</h1>
@@ -276,7 +280,9 @@
   App.forms.disc6 = function (form, fd) {
     const kesimpulan = str(fd, "kesimpulan");
     if (C.wordCount(kesimpulan) < 10) return App.toast("Kesimpulan minimal 10 kata.", true);
+    const first = !missionState(form.dataset.id).s6;
     finish(form, "s6", { kesimpulan, konsep: fd.getAll("konsep").map(Number) }, "Kesimpulan tersimpan. Misi tuntas!");
+    if (first) App.celebrate();
   };
 
   App.draftHooks.disc5 = function (form, el) {

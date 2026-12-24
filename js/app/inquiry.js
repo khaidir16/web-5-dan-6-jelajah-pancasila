@@ -24,14 +24,18 @@
   App.pages.penyelidikan = function (id) {
     if (id) return invPage(id);
     const cards = App.investigations().map((inv) => {
-      const done = C.countDone(App.stagesDone(App.state.inq[inv.id]), TOTAL);
-      return `<a class="card card-link accent" href="#/penyelidikan/${inv.id}">
-        <div class="row-between"><span class="chip info">Lingkungan ${esc(inv.lingkungan)}</span>${done === TOTAL ? '<span class="chip ok">Tuntas</span>' : ""}</div>
-        <h3 style="margin-top:10px">${esc(inv.judul)}</h3>
-        <p class="small muted">${esc(inv.ringkas)}</p>
-        <p class="small"><strong>${esc(inv.fase)}</strong></p>
-        <p>${App.silaChips(inv.sila)}</p>
-        <p class="small muted">${done}/${TOTAL} tahap</p>${App.progressBar(done, TOTAL, "Progres " + inv.judul)}
+      const st = App.state.inq[inv.id];
+      const done = C.countDone(App.stagesDone(st), TOTAL);
+      const cta = done === TOTAL ? "Lihat hasil" : done || (st && Object.keys(st).length) ? "Lanjutkan" : "Mulai selidiki";
+      return `<a class="card card-link act-card inq ${inv.custom ? "custom" : ""}" href="#/penyelidikan/${esc(inv.id)}">
+        <div class="act-head"><span class="act-icon" aria-hidden="true">${esc(inv.ikon || "🧪")}</span><span class="chip">${done === TOTAL ? "✓ Tuntas" : "Lingkungan " + esc(inv.lingkungan)}</span></div>
+        <div class="act-body">
+          <span class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">${esc(inv.fase)}</span>
+          <h3>${esc(inv.judul)}</h3>
+          <p class="small muted" style="margin:0">${esc(inv.ringkas)}</p>
+          <p style="margin:4px 0 0">${App.silaChips(inv.sila)}</p>
+          <div class="act-foot">${App.stageDots(st, TOTAL)}<span class="small muted">${done}/${TOTAL} tahap</span><span class="act-cta">${cta} →</span></div>
+        </div>
       </a>`;
     }).join("");
     return `<div class="page-head"><h1>Penyelidikan (Inquiry)</h1>
@@ -314,7 +318,9 @@
     if (C.wordCount(kesimpulan) < 15) return App.toast("Kesimpulan minimal 15 kata.", true);
     if (C.wordCount(aksi) < 5) return App.toast("Rencana aksi minimal 5 kata.", true);
     if (!sila.length) return App.toast("Pilih minimal satu sila.", true);
+    const first = !st.s6;
     finish(form, "s6", { kesimpulan, aksi, sila, diff: C.summarizeDiff(C.diffWords(st.s3.hipotesis, kesimpulan)) }, "Kesimpulan tersimpan. Penyelidikan tuntas!");
+    if (first) App.celebrate();
   };
 
   App.draftHooks.inq6 = function (form, el) {

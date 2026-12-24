@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const App = window.App;
-  const { D, esc } = App;
+  const { C, D, esc } = App;
 
   App.profileForm = function (title) {
     const p = App.state.profile;
@@ -31,53 +31,96 @@
 
   const flowHTML = () => D.INTEGRATION_FLOW.map((f) => `<div class="flow-step"><strong>${esc(f.label)}</strong><span class="small">${esc(f.detail)}</span></div>`).join("");
 
+  const HERO_ART = `<svg viewBox="0 0 320 280" aria-hidden="true" focusable="false">
+    <circle cx="165" cy="140" r="122" fill="rgba(255,255,255,0.10)"/>
+    <circle cx="165" cy="140" r="92" fill="rgba(255,255,255,0.08)"/>
+    <g class="float"><path d="M150 72l17.6 35.7 39.4 5.7-28.5 27.8 6.7 39.2L150 162l-35.2 18.4 6.7-39.2L93 113.4l39.4-5.7z" fill="#f2c94c" stroke="#fde68a" stroke-width="3" stroke-linejoin="round"/></g>
+    <g class="float d2"><circle cx="150" cy="125" r="74" fill="rgba(255,255,255,0.06)" stroke="#fff" stroke-width="14"/>
+      <path d="M204 180l58 58" stroke="#fdba74" stroke-width="24" stroke-linecap="round"/></g>
+    <g class="float d3"><rect x="222" y="30" width="78" height="50" rx="14" fill="#fff"/><text x="261" y="64" text-anchor="middle" font-size="26" font-weight="800" fill="#c2410c">?</text></g>
+    <g class="float"><rect x="14" y="40" width="96" height="46" rx="14" fill="#fff"/><text x="62" y="70" text-anchor="middle" font-size="16" font-weight="800" fill="#0f766e">17·8·45</text></g>
+    <g class="float d2"><rect x="18" y="196" width="104" height="50" rx="14" fill="#fff"/><text x="70" y="227" text-anchor="middle" font-size="15" font-weight="800" fill="#c2410c">Hak ⇄ Wajib</text></g>
+  </svg>`;
+
+  /** Kegiatan berikutnya: yang sedang berjalan lebih dulu, lalu yang belum dimulai. */
+  App.nextActivity = function (s) {
+    const all = App.missions(s).map((m) => ({ kind: "disc", item: m, href: "#/penemuan/" + encodeURIComponent(m.id), st: s.disc[m.id] }))
+      .concat(App.investigations(s).map((i) => ({ kind: "inq", item: i, href: "#/penyelidikan/" + encodeURIComponent(i.id), st: s.inq[i.id] })));
+    const n = (x) => C.countDone(App.stagesDone(x.st), 6);
+    return all.find((x) => x.st && Object.keys(x.st).length && n(x) < 6) || all.find((x) => n(x) === 0) || null;
+  };
+
+  const feature = (href, ikon, tone, t, d) =>
+    `<a class="card card-link feature" href="${href}"><span class="icon-badge ${tone}" aria-hidden="true">${ikon}</span><span><h3>${t}</h3><p class="muted small">${esc(d)}</p></span><span class="go" aria-hidden="true">→</span></a>`;
+
   App.pages.beranda = function () {
     const s = App.summary(App.state);
     const p = App.state.profile;
-    const cards = [
-      ["#/materi", "📘 Materi", "Konsep, sintaks, dan alur integrasi Discovery–Inquiry beserta lambang negara."],
-      ["#/penemuan", "🔎 Misi Penemuan", `${App.missions().length} misi Discovery: simbol sila dan lambang Garuda Pancasila.`],
-      ["#/penyelidikan", "🧪 Penyelidikan", `${App.investigations().length} penyelidikan Inquiry: hak dan kewajiban di rumah, sekolah, masyarakat.`],
-      ["#/kuis", "📝 Kuis Evaluasi", `${D.QUIZ.length} soal dengan pembahasan, KKM ${D.QUIZ_KKM}.`],
-      ["#/refleksi", "💭 Refleksi & Sikap", "Refleksi terstruktur, penilaian diri, dan antarteman."],
-      ["#/lkpd", "🖨️ LKPD", "Cetak atau unduh LKPD Discovery dan Inquiry untuk siswa SD."],
-      ["#/modul", "📄 Modul Ajar", "Susun modul ajar Kurikulum Merdeka dari misi dan penyelidikan, siap cetak atau Word."],
-      ["#/kelas", "📽️ Mode Kelas", "Tampilan proyektor: tahap per layar, petunjuk bertahap, timer, pengacak kelompok."],
-      ["#/konten", "✏️ Editor Konten", "Buat misi dan penyelidikan sendiri, bagikan sebagai paket konten."],
-      ["#/portofolio", "📂 Portofolio", "Ringkasan progres, ekspor untuk dosen, impor umpan balik."],
-      ["#/portal", "🧭 Portal 10 Model", "Daftar 10 model pembelajaran, tautan website, dan rekomendasi model."],
-      ["#/dosen", "🎓 Mode Dosen", "Impor portofolio mahasiswa, nilai dengan rubrik, ekspor rekap."],
-    ]
-      .map(([href, t, d]) => `<a class="card card-link" href="${href}"><h3>${t}</h3><p class="muted small">${esc(d)}</p></a>`)
-      .join("");
+    const next = App.nextActivity(App.state);
+    const badges = App.badges(App.state);
+    const earned = badges.filter((b) => b.ok).length;
+    const initial = esc((p.nama || "?").trim().charAt(0).toUpperCase());
+    const nextHTML = next
+      ? `<a class="continue" href="${next.href}"><span class="ic" aria-hidden="true">${esc(next.item.ikon || (next.kind === "disc" ? "🔎" : "🧪"))}</span><span><span class="small muted">${next.st && Object.keys(next.st).length ? "Lanjutkan" : "Mulai"} ${next.kind === "disc" ? "misi penemuan" : "penyelidikan"}</span><br><strong>${esc(next.item.judul)}</strong> · ${C.countDone(App.stagesDone(next.st), 6)}/6 tahap</span><span class="go" aria-hidden="true">→</span></a>`
+      : `<a class="continue" href="#/refleksi"><span class="ic" aria-hidden="true">🎉</span><span><strong>Semua kegiatan tuntas!</strong><br><span class="small muted">Lengkapi refleksi dan kuis.</span></span></a>`;
     return `
       <section class="hero">
-        <p class="small" style="letter-spacing:.08em;text-transform:uppercase;opacity:.9">Pendidikan Pancasila SD · Model Terpadu</p>
-        <h1>Laboratorium Discovery &amp; Inquiry Terpadu</h1>
-        <p>Temukan sendiri konsep <strong>simbol sila Pancasila dan lambang negara</strong> melalui <strong>Discovery Learning</strong>,
-        lalu selidiki penerapannya pada <strong>hak dan kewajiban di lingkungan sekitar</strong> melalui <strong>Inquiry Learning</strong>.</p>
-        <div class="row">
-          <a class="btn btn-secondary" href="#/penemuan">Mulai misi penemuan</a>
-          <a class="btn btn-ghost" style="color:#fff;border-color:#fff" href="#/materi">Pelajari materi</a>
+        <div>
+          <span class="eyebrow">🇮🇩 Pendidikan Pancasila SD · Model Terpadu</span>
+          <h1>Jelajahi, temukan, dan <em>selidiki</em> nilai Pancasila</h1>
+          <p>Temukan sendiri makna <strong>simbol sila dan lambang negara</strong> lewat <strong>Discovery Learning</strong>,
+          lalu selidiki <strong>hak dan kewajiban di sekitarmu</strong> lewat <strong>Inquiry Learning</strong>.</p>
+          <div class="row">
+            <a class="btn btn-secondary" href="#/penemuan">🔎 Mulai misi penemuan</a>
+            <a class="btn btn-ghost" href="#/materi">Pelajari materi</a>
+          </div>
+          <div class="hero-stats"><span><strong>${App.missions().length}</strong>misi</span><span><strong>${App.investigations().length}</strong>penyelidikan</span><span><strong>${D.QUIZ.length}</strong>soal</span><span><strong>${badges.length}</strong>lencana</span></div>
         </div>
+        <div class="hero-art">${HERO_ART}</div>
       </section>
-      ${p.nama && p.nim ? `<p class="alert alert-ok">Selamat datang, <strong>${esc(p.nama)}</strong> (${esc(p.nim)}). <a href="#/pengaturan">Ubah identitas</a></p>` : App.profileForm("Mulai dengan mengisi identitas")}
-      <section class="stack" aria-labelledby="alur-title">
-        <h2 id="alur-title">Alur pembelajaran terpadu</h2>
+      ${p.nama && p.nim
+        ? `<section class="card welcome" aria-label="Sambutan"><div class="who"><span class="avatar" aria-hidden="true">${initial}</span><div><p class="small muted" style="margin:0">Selamat datang, <strong>${esc(p.nama)}</strong> (${esc(p.nim)}).</p><p style="margin:0;font-weight:800;font-size:1.1rem">Siap menjelajah hari ini?</p><a class="small" href="#/pengaturan">Ubah identitas</a></div></div>${nextHTML}</section>`
+        : App.profileForm("Mulai dengan mengisi identitas")}
+      <section class="stack" aria-labelledby="alur-title" style="margin-top:32px">
+        <h2 id="alur-title" class="section-title">Alur pembelajaran terpadu</h2>
         <div class="flow">${flowHTML()}</div>
       </section>
-      <section class="stack" aria-labelledby="progres-title" style="margin-top:28px">
-        <h2 id="progres-title">Progres Anda</h2>
+      <section class="stack" aria-labelledby="progres-title" style="margin-top:32px">
+        <h2 id="progres-title" class="section-title">Progres Anda</h2>
         <div class="grid grid-3">
-          <div class="card"><p class="muted small">Tahap Discovery selesai</p><p class="stat">${s.discDone}/${s.discTotal}</p>${App.progressBar(s.discDone, s.discTotal, "Progres Discovery")}<p class="small muted">${s.missionsComplete} misi tuntas</p></div>
-          <div class="card"><p class="muted small">Tahap Inquiry selesai</p><p class="stat">${s.inqDone}/${s.inqTotal}</p>${App.progressBar(s.inqDone, s.inqTotal, "Progres Inquiry")}<p class="small muted">${s.invComplete} penyelidikan tuntas</p></div>
-          <div class="card"><p class="muted small">Kuis terbaik</p><p class="stat">${s.quizBest === null ? "–" : s.quizBest}</p><p class="small muted">${s.quizCount} percobaan · KKM ${D.QUIZ_KKM}</p></div>
-          <div class="card"><p class="muted small">Refleksi & sikap</p><p class="stat">${s.refFilled}/${D.REFLECTION.length}</p><p class="small muted">Penilaian diri: ${s.attitude.complete ? "lengkap" : "belum lengkap"} · ${s.peers} penilaian teman</p></div>
+          <div class="card ring-card">${App.ring(s.discDone, s.discTotal, "Progres Discovery")}<div><p class="muted small" style="margin:0">Tahap Discovery selesai</p><p class="stat" style="margin:0">${s.discDone}/${s.discTotal}</p><p class="small muted" style="margin:0">${s.missionsComplete} misi tuntas</p></div></div>
+          <div class="card ring-card">${App.ring(s.inqDone, s.inqTotal, "Progres Inquiry", "inq")}<div><p class="muted small" style="margin:0">Tahap Inquiry selesai</p><p class="stat" style="margin:0;color:var(--inq)">${s.inqDone}/${s.inqTotal}</p><p class="small muted" style="margin:0">${s.invComplete} penyelidikan tuntas</p></div></div>
+          <div class="card ring-card">${App.ring(s.quizBest === null ? 0 : s.quizBest, 100, "Kuis terbaik", "gold")}<div><p class="muted small" style="margin:0">Kuis terbaik</p><p class="stat" style="margin:0;color:var(--gold)">${s.quizBest === null ? "–" : s.quizBest}</p><p class="small muted" style="margin:0">${s.quizCount} percobaan · KKM ${D.QUIZ_KKM}</p></div></div>
+          <div class="card ring-card">${App.ring(s.refFilled, D.REFLECTION.length, "Refleksi", "info")}<div><p class="muted small" style="margin:0">Refleksi & sikap</p><p class="stat" style="margin:0;color:var(--info)">${s.refFilled}/${D.REFLECTION.length}</p><p class="small muted" style="margin:0">Penilaian diri: ${s.attitude.complete ? "lengkap" : "belum lengkap"} · ${s.peers} penilaian teman</p></div></div>
         </div>
       </section>
-      <section class="stack" aria-labelledby="fitur-title" style="margin-top:28px">
-        <h2 id="fitur-title">Fitur</h2>
-        <div class="grid grid-3">${cards}</div>
+      <section class="stack" aria-labelledby="lencana-title" style="margin-top:32px">
+        <div class="row-between"><h2 id="lencana-title" class="section-title" style="margin:0">Lencana</h2><span class="chip gold">${earned}/${badges.length} diraih</span></div>
+        ${App.badgeGrid(badges)}
+      </section>
+      <section class="stack" aria-labelledby="fitur-title" style="margin-top:32px">
+        <h2 id="fitur-title" class="section-title">Fitur</h2>
+        <h3 class="muted small" style="text-transform:uppercase;letter-spacing:.08em">Belajar</h3>
+        <div class="grid grid-feat">
+          ${feature("#/materi", "📘", "", "Materi", "Konsep, sintaks, dan alur integrasi Discovery–Inquiry beserta lambang negara.")}
+          ${feature("#/penemuan", "🔎", "", "Misi Penemuan", `${App.missions().length} misi Discovery: simbol sila dan lambang Garuda Pancasila.`)}
+          ${feature("#/penyelidikan", "🧪", "inq", "Penyelidikan", `${App.investigations().length} penyelidikan Inquiry: hak dan kewajiban di rumah, sekolah, masyarakat.`)}
+        </div>
+        <h3 class="muted small" style="text-transform:uppercase;letter-spacing:.08em;margin-top:8px">Evaluasi</h3>
+        <div class="grid grid-feat">
+          ${feature("#/kuis", "📝", "gold", "Kuis Evaluasi", `${D.QUIZ.length} soal LOTS–HOTS dengan pembahasan, KKM ${D.QUIZ_KKM}.`)}
+          ${feature("#/refleksi", "💭", "info", "Refleksi & Sikap", "Refleksi terstruktur, penilaian diri, dan antarteman.")}
+          ${feature("#/portofolio", "📂", "gold", "Portofolio", "Ringkasan progres, ekspor untuk dosen, impor umpan balik.")}
+        </div>
+        <h3 class="muted small" style="text-transform:uppercase;letter-spacing:.08em;margin-top:8px">Alat guru & dosen</h3>
+        <div class="grid grid-feat">
+          ${feature("#/lkpd", "🖨️", "", "LKPD", "Cetak atau unduh LKPD Discovery dan Inquiry untuk siswa SD.")}
+          ${feature("#/modul", "📄", "inq", "Modul Ajar", "Susun modul ajar Kurikulum Merdeka dari misi dan penyelidikan, siap cetak atau Word.")}
+          ${feature("#/kelas", "📽️", "", "Mode Kelas", "Tampilan proyektor: tahap per layar, petunjuk bertahap, timer, pengacak kelompok.")}
+          ${feature("#/konten", "✏️", "gold", "Editor Konten", "Buat misi dan penyelidikan sendiri, bagikan sebagai paket konten.")}
+          ${feature("#/dosen", "🎓", "info", "Mode Dosen", "Impor portofolio mahasiswa, nilai dengan rubrik, analitik kelas.")}
+          ${feature("#/portal", "🧭", "inq", "Portal 10 Model", "Daftar 10 model pembelajaran, tautan website, dan rekomendasi model.")}
+        </div>
       </section>`;
   };
 

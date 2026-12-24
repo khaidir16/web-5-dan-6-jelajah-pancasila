@@ -34,6 +34,14 @@ Semua data tersimpan di **localStorage** browser (kunci `jelajah.v1`, terpisah d
 
 > Mode dosen tidak memakai login; data dosen hanya tersimpan di perangkat yang dipakai. Gunakan perangkat pribadi.
 
+### Desain
+
+- Warna identitas: teal untuk Discovery dan oranye untuk Inquiry. Halaman Penyelidikan otomatis memakai warna oranye. Emas dipakai sebagai aksen.
+- Latar bermotif kawung tipis, hero dengan ilustrasi SVG, kartu kegiatan berkepala gradien, cincin progres, dan 10 lencana pencapaian (Beranda dan Portofolio).
+- Konfeti muncul saat misi atau penyelidikan tuntas dan saat kuis lulus. Konfeti tidak tampil bila "Kurangi animasi" aktif atau sistem meminta gerak dikurangi.
+- Huruf Plus Jakarta Sans disimpan di `assets/fonts` (lisensi SIL Open Font License, lihat `assets/fonts/OFL.txt`) sehingga tetap tampil saat offline.
+- Mode kontras tinggi menimpa semua warna, gradien, dan motif.
+
 ### Lambang negara
 
 Website ini tidak menampilkan gambar resmi Garuda Pancasila. Pasal 52 UU No. 24 Tahun 2009 tidak mencantumkan website sebagai penggunaan yang diizinkan, dan Pasal 57 huruf d melarang penggunaan lambang negara di luar yang diatur. Ilustrasi di misi Garuda hanya penanda. Peserta didik diarahkan mengamati lambang yang wajib terpasang di ruang kelas (Pasal 51), dan website menautkan ke sumber luar untuk melihat gambar resminya.
@@ -60,7 +68,8 @@ Deploy ke hosting statis lain (Vercel, Netlify) juga bisa dengan mengunggah selu
 ```
 index.html
 css/style.css
-assets/logo.svg
+assets/logo.svg, assets/icon-*.png
+assets/fonts/         Plus Jakarta Sans (woff2) + OFL.txt
 manifest.webmanifest  manifest PWA
 sw.js                 service worker (cache offline)
 js/core.js            logika murni (diff, rubrik, kuis, pencocokan, sikap, validasi, CSV,

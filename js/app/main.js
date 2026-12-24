@@ -26,6 +26,7 @@
     App.stopSpeaking();
     app.innerHTML = page(...r.params);
     document.body.classList.toggle("kelas-mode", r.page === "kelas" && r.params.length > 0);
+    document.body.dataset.theme = r.page === "penyelidikan" || (r.page === "kelas" && r.params[0] === "inq") ? "inq" : "disc";
     nav.querySelectorAll("a[data-nav]").forEach((a) => {
       const on = a.dataset.nav === r.page;
       a.classList.toggle("active", on);

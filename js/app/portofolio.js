@@ -101,6 +101,7 @@
         </section>
       </div>
       ${fbHtml ? `<div style="margin-top:16px">${fbHtml}</div>` : ""}
+      <h2 style="margin-top:24px">Lencana (${App.badges(s).filter((b) => b.ok).length}/${App.badges(s).length})</h2>${App.badgeGrid(App.badges(s))}
       <h2 style="margin-top:24px">Rincian</h2>
       <section class="card stack"><h3>Misi penemuan (Discovery)</h3>${App.viewDisc(s)}</section>
       <section class="card stack" style="margin-top:16px"><h3>Penyelidikan (Inquiry)</h3>${App.viewInq(s)}</section>

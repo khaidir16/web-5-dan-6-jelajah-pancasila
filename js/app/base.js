@@ -319,6 +319,59 @@
     };
   };
 
+  // ---------- Komponen visual ----------
+  /** Cincin progres SVG; teks "x/y" tetap terbaca oleh pembaca layar dan uji. */
+  App.ring = function (done, total, label, tone) {
+    const r = 30;
+    const c = 2 * Math.PI * r;
+    const pct = total ? Math.min(1, done / total) : 0;
+    return `<svg class="ring ${tone || ""}" viewBox="0 0 76 76" role="img" aria-label="${esc(label)}: ${done} dari ${total}">
+      <circle class="bg" cx="38" cy="38" r="${r}"/><circle class="fg" cx="38" cy="38" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct)).toFixed(1)}" transform="rotate(-90 38 38)"/>
+      <text x="38" y="45" text-anchor="middle">${Math.round(pct * 100)}%</text></svg>`;
+  };
+  App.stageDots = (st, total) => `<span class="dots" aria-hidden="true">${Array.from({ length: total || 6 }, (_, i) => `<i class="${st && st["s" + (i + 1)] ? "on" : ""}"></i>`).join("")}</span>`;
+
+  /** Konfeti singkat saat kegiatan tuntas; dilewati bila pengguna memilih kurangi animasi. */
+  App.celebrate = function () {
+    const reduce = App.state.settings.motion || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (reduce || document.querySelector(".confetti")) return;
+    const box = document.createElement("div");
+    box.className = "confetti";
+    box.setAttribute("aria-hidden", "true");
+    const colors = ["#0f766e", "#14b8a6", "#f97316", "#f2c94c", "#c2410c", "#1d4ed8"];
+    for (let i = 0; i < 60; i += 1) {
+      const p = document.createElement("i");
+      p.style.left = Math.random() * 100 + "vw";
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = Math.random() * 0.5 + "s";
+      p.style.transform = `rotate(${Math.random() * 360}deg)`;
+      box.appendChild(p);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 3200);
+  };
+
+  // ---------- Lencana pencapaian ----------
+  App.badges = function (s) {
+    const done = (store, id) => C.countDone(App.stagesDone((store || {})[id]), 6) === 6;
+    const list = [];
+    D.MISSIONS.forEach((m) => list.push({ ikon: m.ikon, nama: m.lencana || "Penemu " + m.tema, syarat: "Tuntaskan misi “" + m.judul + "”", ok: done(s.disc, m.id) }));
+    D.INVESTIGATIONS.forEach((i) => list.push({ ikon: i.ikon, nama: i.lencana || "Peneliti " + i.lingkungan, syarat: "Tuntaskan penyelidikan “" + i.judul + "”", ok: done(s.inq, i.id) }));
+    const scores = (s.quiz.attempts || []).map((a) => Number(a.score) || 0);
+    const cek = Object.values(s.disc || {}).concat(Object.values(s.inq || {})).some((st) => st && st.cek && st.cek.correct === st.cek.total);
+    const revisi = Object.values(s.disc || {}).some((st) => st && st.s5 && st.s5.verdict && st.s5.verdict !== "terbukti") || Object.values(s.inq || {}).some((st) => st && st.s5 && st.s5.verdict && st.s5.verdict !== "diterima");
+    const refl = D.REFLECTION.every((r) => String((s.refleksi.answers || {})[r.id] || "").trim());
+    list.push({ ikon: "🏆", nama: "Juara Kuis", syarat: "Raih nilai kuis ≥ KKM " + D.QUIZ_KKM, ok: scores.some((x) => x >= D.QUIZ_KKM) });
+    list.push({ ikon: "💡", nama: "Paham Betul", syarat: "Jawab benar semua cek pemahaman di satu kegiatan", ok: cek });
+    list.push({ ikon: "🔍", nama: "Jujur pada Data", syarat: "Merevisi dugaan/hipotesis karena data berkata lain", ok: revisi });
+    list.push({ ikon: "💭", nama: "Pembelajar Reflektif", syarat: "Isi semua pertanyaan refleksi", ok: refl });
+    return list;
+  };
+  App.badgeGrid = (list) =>
+    `<div class="badges">${list
+      .map((b) => `<div class="badge ${b.ok ? "" : "locked"}" title="${esc(b.syarat)}"><div class="medal" aria-hidden="true">${esc(b.ikon)}</div><strong>${esc(b.nama)}</strong><span>${b.ok ? "Diraih ✓" : esc(b.syarat)}</span></div>`)
+      .join("")}</div>`;
+
   // ---------- Foto lampiran (dikompres di browser) ----------
   App.PHOTO_MAX = 640;
   App.PHOTO_LIMIT = 6;

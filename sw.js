@@ -1,7 +1,7 @@
 /* Service worker JELAJAH: semua berkas disimpan agar website tetap jalan tanpa internet.
  * Naikkan VERSION setiap kali ada berkas yang berubah agar cache lama dibersihkan. */
 const PREFIX = "jelajah-";
-const VERSION = PREFIX + "v2";
+const VERSION = PREFIX + "v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,8 @@ const ASSETS = [
   "./assets/logo.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
+  "./assets/fonts/plus-jakarta-sans-latin.woff2",
+  "./assets/fonts/plus-jakarta-sans-latin-ext.woff2",
   "./js/core.js",
   "./js/data.js",
   "./js/app/base.js",

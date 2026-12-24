@@ -43,6 +43,8 @@
   const MISSIONS = [
     {
       id: "simbol-sila",
+      lencana: "Ahli Simbol Sila",
+      ikon: "🛡️",
       tujuan: ["Peserta didik dapat mengidentifikasi lima simbol pada perisai Garuda Pancasila.", "Peserta didik dapat memasangkan setiap simbol dengan sila yang dilambangkannya beserta alasannya.", "Peserta didik dapat menyimpulkan hubungan sifat simbol dengan nilai sila."],
       pemahaman: "Setiap simbol pada perisai Garuda dipilih karena sifatnya menggambarkan nilai sila yang dilambangkannya.",
       cek: [
@@ -88,6 +90,8 @@
     },
     {
       id: "rahasia-garuda",
+      lencana: "Detektif Garuda",
+      ikon: "🦅",
       tujuan: ["Peserta didik dapat mengidentifikasi jumlah bulu pada lambang Garuda Pancasila.", "Peserta didik dapat menjelaskan hubungan jumlah bulu dengan tanggal proklamasi kemerdekaan.", "Peserta didik dapat menjelaskan makna semboyan Bhinneka Tunggal Ika dan garis hitam pada perisai."],
       pemahaman: "Lambang Garuda Pancasila merekam peristiwa proklamasi dan semangat persatuan dalam keberagaman.",
       cek: [
@@ -142,6 +146,8 @@
     },
     {
       id: "simbol-perilaku",
+      lencana: "Duta Perilaku Pancasila",
+      ikon: "🤝",
       tujuan: ["Peserta didik dapat mengidentifikasi nilai setiap sila.", "Peserta didik dapat memasangkan perilaku sehari-hari dengan sila yang paling tercermin.", "Peserta didik dapat memberi contoh perilaku sesuai sila di rumah, sekolah, dan masyarakat."],
       pemahaman: "Nilai Pancasila hidup dalam perilaku sehari-hari, bukan hanya pada lambang.",
       cek: [
@@ -197,6 +203,8 @@
   const INVESTIGATIONS = [
     {
       id: "rumah",
+      lencana: "Peneliti Rumah",
+      ikon: "🏠",
       tujuan: ["Peserta didik dapat merumuskan masalah dan hipotesis tentang hak dan kewajiban anak di rumah.", "Peserta didik dapat mengumpulkan data melalui wawancara dan pengamatan di rumah.", "Peserta didik dapat membedakan hak dan kewajiban anak serta menyimpulkan pentingnya keseimbangan keduanya."],
       pemahaman: "Hak anak di rumah diimbangi kewajiban agar keluarga adil dan rukun.",
       cek: [
@@ -238,6 +246,8 @@
     },
     {
       id: "sekolah",
+      lencana: "Peneliti Sekolah",
+      ikon: "🏫",
       tujuan: ["Peserta didik dapat merumuskan masalah dan hipotesis tentang hak dan kewajiban siswa di sekolah.", "Peserta didik dapat mengumpulkan data dari tata tertib, catatan, dan wawancara.", "Peserta didik dapat menyimpulkan akibat kewajiban yang dilalaikan terhadap hak orang lain."],
       pemahaman: "Kewajiban yang dilalaikan satu orang dapat mengurangi hak banyak orang.",
       cek: [
@@ -279,6 +289,8 @@
     },
     {
       id: "masyarakat",
+      lencana: "Peneliti Masyarakat",
+      ikon: "🏞️",
       tujuan: ["Peserta didik dapat merumuskan masalah dan hipotesis tentang hak dan kewajiban warga terhadap fasilitas umum.", "Peserta didik dapat mengumpulkan data melalui pengamatan dan wawancara di lingkungan.", "Peserta didik dapat merencanakan aksi gotong royong menjaga fasilitas umum."],
       pemahaman: "Fasilitas umum adalah milik bersama sehingga dinikmati dan dijaga bersama.",
       cek: [
