@@ -44,8 +44,9 @@ class Base(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
-    def new_page(self):
-        ctx = self.browser.new_context(accept_downloads=True)
+    def new_page(self, motion=False):
+        # Uji fungsional memakai reduced motion agar tidak bergantung pada waktu animasi.
+        ctx = self.browser.new_context(accept_downloads=True, reduced_motion="no-preference" if motion else "reduce")
         page = ctx.new_page()
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
@@ -604,11 +605,79 @@ class TeacherTools(Base):
         ctx.close()
 
 
+class Animations(Base):
+    STATE = """() => {
+      const s = App.defaultState();
+      s.profile = {nama: 'Tika', nim: '1', kelas: '', prodi: ''};
+      s.disc['simbol-sila'] = {s1: {}, s2: {}, s3: {}};
+      s.quiz.attempts = [{score: 80, correct: 12, total: 15}];
+      s.badgesSeen = [];
+      localStorage.setItem('jelajah.v1', JSON.stringify(s));
+    }"""
+
+    def test_enter_reveal_count_ring_badge(self):
+        ctx, page = self.new_page(motion=True)
+        page.evaluate(self.STATE)
+        page.reload()
+        self.assertIn("page-enter", page.get_attribute("#app", "class") or "")
+        self.assertGreater(page.locator("#app .reveal").count(), 5)
+        page.wait_for_selector(".badge-pop")
+        self.assertIn("Juara Kuis", page.inner_text(".badge-pop"))
+        page.wait_for_timeout(1600)
+        self.assertEqual(page.inner_text(".ring-card .stat >> nth=0"), "3/18")
+        ring = page.evaluate("() => { const c = document.querySelector('.ring .fg'); return [c.style.strokeDashoffset, c.getAttribute('stroke-dashoffset')]; }")
+        self.assertAlmostEqual(float(ring[0].replace('px', '')), float(ring[1]), places=1)
+        for y in range(0, 6000, 400):
+            page.mouse.wheel(0, 400)
+            page.wait_for_timeout(60)
+        page.wait_for_timeout(1500)
+        self.assertEqual(page.locator("#app .reveal").count(), 0)
+        self.assertIn("Juara Kuis", page.evaluate("JSON.parse(localStorage.getItem('jelajah.v1')).badgesSeen"))
+        page.reload()
+        page.wait_for_timeout(600)
+        self.assertEqual(page.locator(".badge-pop").count(), 0)  # tidak muncul ulang
+
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(700)
+        box = page.locator(".hero .btn-secondary").bounding_box()
+        page.mouse.move(box["x"] + 20, box["y"] + 10)
+        page.mouse.down()
+        self.assertEqual(page.locator(".hero .btn-secondary .ripple").count(), 1)
+        page.mouse.up()
+
+        page.goto(self.url + "#/kelas/disc/simbol-sila")
+        page.click("button[data-action='kelas-stage'][data-dir='1']")
+        self.assertIn("slide-next", page.get_attribute(".kelas-body", "class"))
+        page.keyboard.press("ArrowLeft")
+        self.assertIn("slide-prev", page.get_attribute(".kelas-body", "class"))
+        self.assertEqual(self.errors, [])
+        ctx.close()
+
+    def test_reduced_motion_disables(self):
+        ctx, page = self.new_page()
+        page.evaluate(self.STATE)
+        page.reload()
+        self.assertNotIn("page-enter", page.get_attribute("#app", "class") or "")
+        self.assertEqual(page.locator("#app .reveal").count(), 0)
+        self.assertEqual(page.inner_text(".ring-card .stat >> nth=0"), "3/18")
+        page.wait_for_selector(".badge-pop")  # popup tetap tampil, hanya tanpa gerak
+        self.assertEqual(page.evaluate("document.querySelectorAll('.confetti').length"), 0)
+        # Pengaturan "Kurangi animasi" di aplikasi juga mematikan animasi walau sistem mengizinkan.
+        ctx2, page2 = self.new_page(motion=True)
+        page2.evaluate(self.STATE + "")
+        page2.evaluate("() => { const s = JSON.parse(localStorage.getItem('jelajah.v1')); s.settings.motion = true; localStorage.setItem('jelajah.v1', JSON.stringify(s)); }")
+        page2.reload()
+        self.assertEqual(page2.locator("#app .reveal").count(), 0)
+        self.assertTrue(page2.evaluate("document.documentElement.classList.contains('reduce-motion')"))
+        ctx2.close()
+        ctx.close()
+
+
 class Offline(Base):
     def test_works_offline(self):
         ctx, page = self.new_page()
         page.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)")
-        page.wait_for_function("caches.open('jelajah-v3').then(c => c.keys()).then(k => k.length >= 20)")
+        page.wait_for_function("caches.open('jelajah-v4').then(c => c.keys()).then(k => k.length >= 20)")
         page.evaluate("caches.open('prakarsa-v2').then(c => c.put('/x', new Response('x')))")
         page.goto(self.url.replace("index.html", "manifest.webmanifest"))
         page.goto(self.url)

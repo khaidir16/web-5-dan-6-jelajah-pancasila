@@ -35,8 +35,12 @@
     <circle cx="165" cy="140" r="122" fill="rgba(255,255,255,0.10)"/>
     <circle cx="165" cy="140" r="92" fill="rgba(255,255,255,0.08)"/>
     <g class="float"><path d="M150 72l17.6 35.7 39.4 5.7-28.5 27.8 6.7 39.2L150 162l-35.2 18.4 6.7-39.2L93 113.4l39.4-5.7z" fill="#f2c94c" stroke="#fde68a" stroke-width="3" stroke-linejoin="round"/></g>
-    <g class="float d2"><circle cx="150" cy="125" r="74" fill="rgba(255,255,255,0.06)" stroke="#fff" stroke-width="14"/>
-      <path d="M204 180l58 58" stroke="#fdba74" stroke-width="24" stroke-linecap="round"/></g>
+    <g class="float d2"><g class="mag"><circle cx="150" cy="125" r="74" fill="rgba(255,255,255,0.06)" stroke="#fff" stroke-width="14"/>
+      <path d="M204 180l58 58" stroke="#fdba74" stroke-width="24" stroke-linecap="round"/></g></g>
+    <path class="spark" d="M250 120l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#fde68a"/>
+    <path class="spark" d="M60 140l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/>
+    <path class="spark" d="M200 250l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fdba74"/>
+    <path class="spark" d="M120 20l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fde68a"/>
     <g class="float d3"><rect x="222" y="30" width="78" height="50" rx="14" fill="#fff"/><text x="261" y="64" text-anchor="middle" font-size="26" font-weight="800" fill="#c2410c">?</text></g>
     <g class="float"><rect x="14" y="40" width="96" height="46" rx="14" fill="#fff"/><text x="62" y="70" text-anchor="middle" font-size="16" font-weight="800" fill="#0f766e">17·8·45</text></g>
     <g class="float d2"><rect x="18" y="196" width="104" height="50" rx="14" fill="#fff"/><text x="70" y="227" text-anchor="middle" font-size="15" font-weight="800" fill="#c2410c">Hak ⇄ Wajib</text></g>
@@ -64,7 +68,7 @@
       ? `<a class="continue" href="${next.href}"><span class="ic" aria-hidden="true">${esc(next.item.ikon || (next.kind === "disc" ? "🔎" : "🧪"))}</span><span><span class="small muted">${next.st && Object.keys(next.st).length ? "Lanjutkan" : "Mulai"} ${next.kind === "disc" ? "misi penemuan" : "penyelidikan"}</span><br><strong>${esc(next.item.judul)}</strong> · ${C.countDone(App.stagesDone(next.st), 6)}/6 tahap</span><span class="go" aria-hidden="true">→</span></a>`
       : `<a class="continue" href="#/refleksi"><span class="ic" aria-hidden="true">🎉</span><span><strong>Semua kegiatan tuntas!</strong><br><span class="small muted">Lengkapi refleksi dan kuis.</span></span></a>`;
     return `
-      <section class="hero">
+      <section class="hero"><span class="hero-blob b1" aria-hidden="true"></span><span class="hero-blob b2" aria-hidden="true"></span><span class="hero-blob b3" aria-hidden="true"></span>
         <div>
           <span class="eyebrow">🇮🇩 Pendidikan Pancasila SD · Model Terpadu</span>
           <h1>Jelajahi, temukan, dan <em>selidiki</em> nilai Pancasila</h1>
@@ -79,7 +83,7 @@
         <div class="hero-art">${HERO_ART}</div>
       </section>
       ${p.nama && p.nim
-        ? `<section class="card welcome" aria-label="Sambutan"><div class="who"><span class="avatar" aria-hidden="true">${initial}</span><div><p class="small muted" style="margin:0">Selamat datang, <strong>${esc(p.nama)}</strong> (${esc(p.nim)}).</p><p style="margin:0;font-weight:800;font-size:1.1rem">Siap menjelajah hari ini?</p><a class="small" href="#/pengaturan">Ubah identitas</a></div></div>${nextHTML}</section>`
+        ? `<section class="card welcome" aria-label="Sambutan"><div class="who"><span class="avatar" aria-hidden="true">${initial}</span><div><p class="small muted" style="margin:0">Selamat datang, <strong>${esc(p.nama)}</strong> (${esc(p.nim)}).</p><p style="margin:0;font-weight:800;font-size:1.1rem">Siap menjelajah hari ini? <span class="wave" aria-hidden="true">👋</span></p><a class="small" href="#/pengaturan">Ubah identitas</a></div></div>${nextHTML}</section>`
         : App.profileForm("Mulai dengan mengisi identitas")}
       <section class="stack" aria-labelledby="alur-title" style="margin-top:32px">
         <h2 id="alur-title" class="section-title">Alur pembelajaran terpadu</h2>

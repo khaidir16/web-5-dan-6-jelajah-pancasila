@@ -254,9 +254,15 @@
     let foto = null;
     if (file && file.size) {
       if (photoCount(st) >= App.PHOTO_LIMIT) return App.toast(`Batas ${App.PHOTO_LIMIT} foto per penyelidikan sudah tercapai.`, true);
+      // Kunci form selama kompresi agar isian berikutnya tidak terhapus saat halaman dirender ulang.
+      const fields = form.querySelectorAll("input, select, textarea, button");
+      fields.forEach((el) => (el.disabled = true));
+      form.setAttribute("aria-busy", "true");
       try {
         foto = await App.compressImage(file);
       } catch (err) {
+        fields.forEach((el) => (el.disabled = false));
+        form.removeAttribute("aria-busy");
         return App.toast(err.message, true);
       }
     }

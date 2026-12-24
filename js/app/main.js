@@ -41,7 +41,84 @@
     else if (!o.focus && activeId) target = document.getElementById(activeId);
     if (target) target.focus({ preventScroll: !o.focusSel });
     else if (o.focus) app.focus({ preventScroll: true });
+    if (o.enter) App.animateEnter(app);
   };
+
+  // ---------- Animasi masuk halaman (hanya saat pindah halaman, bukan saat render ulang) ----------
+  const REVEAL = ".card, .flow-step, .badge, .feature, .sila-card, .table-wrap, .clue, details, .match-row, .option";
+  function countUp(el) {
+    if (el.children.length) return;
+    const text = el.textContent.trim();
+    const m = text.match(/^(\d+(?:\.\d+)?)(\/\d+)?$/);
+    if (!m) return;
+    const target = parseFloat(m[1]);
+    const dec = (m[1].split(".")[1] || "").length;
+    const t0 = performance.now();
+    const step = (t) => {
+      if (!el.isConnected) return;
+      const k = Math.min(1, (t - t0) / 900);
+      el.textContent = k < 1 ? (target * (1 - Math.pow(1 - k, 3))).toFixed(dec) + (m[2] || "") : text;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  App.animateEnter = function (root) {
+    if (!App.motionOK()) return;
+    root.classList.remove("page-enter");
+    void root.offsetWidth;
+    root.classList.add("page-enter");
+    clearTimeout(App.enterTimer);
+    App.enterTimer = setTimeout(() => root.classList.remove("page-enter"), 1500);
+    root.querySelectorAll(".stat").forEach(countUp);
+    root.querySelectorAll(".ring .fg").forEach((c) => {
+      const target = c.getAttribute("stroke-dashoffset");
+      c.style.transition = "none";
+      c.style.strokeDashoffset = c.getAttribute("stroke-dasharray");
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          c.style.transition = "";
+          c.style.strokeDashoffset = target;
+        })
+      );
+    });
+    if (!("IntersectionObserver" in window)) return;
+    if (App.revealObserver) App.revealObserver.disconnect();
+    const io = (App.revealObserver = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          const el = e.target;
+          io.unobserve(el);
+          el.classList.add("in");
+          // Kelas dilepas setelah selesai agar efek hover kartu tidak ikut tertunda.
+          setTimeout(() => {
+            el.classList.remove("reveal", "in");
+            el.style.removeProperty("--d");
+          }, 750 + (parseInt(el.style.getPropertyValue("--d"), 10) || 0));
+        }),
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.06 }
+    ));
+    root.querySelectorAll(REVEAL).forEach((el) => {
+      if (el.closest(".hero, .kelas, .reveal") || el.parentElement.closest(".card .card")) return;
+      const i = Array.prototype.indexOf.call(el.parentElement.children, el);
+      el.style.setProperty("--d", Math.min(i, 8) * 70 + "ms");
+      el.classList.add("reveal");
+      io.observe(el);
+    });
+  };
+
+  // Efek riak saat tombol ditekan.
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".btn");
+    if (!btn || btn.disabled || !App.motionOK()) return;
+    const r = btn.getBoundingClientRect();
+    const dot = document.createElement("span");
+    dot.className = "ripple";
+    dot.style.left = e.clientX - r.left + "px";
+    dot.style.top = e.clientY - r.top + "px";
+    btn.appendChild(dot);
+    setTimeout(() => dot.remove(), 650);
+  });
 
   function closeMenus(except) {
     nav.querySelectorAll("[data-action='toggle-menu']").forEach((b) => {
@@ -59,7 +136,7 @@
 
   window.addEventListener("hashchange", () => {
     closeNav();
-    App.render({ focus: true });
+    App.render({ focus: true, enter: true });
     window.scrollTo(0, 0);
   });
 
@@ -147,5 +224,9 @@
 
   App.applySettings();
   if (!location.hash) history.replaceState(null, "", "#/beranda");
-  App.render();
+  const seenBefore = JSON.stringify(App.state.badgesSeen);
+  App.checkBadges(!Array.isArray(App.state.badgesSeen));
+  // Simpan agar popup lencana yang sama tidak muncul lagi saat halaman dimuat ulang.
+  if (JSON.stringify(App.state.badgesSeen) !== seenBefore) App.save();
+  App.render({ enter: true });
 })();

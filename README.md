@@ -40,6 +40,14 @@ Semua data tersimpan di **localStorage** browser (kunci `jelajah.v1`, terpisah d
 - Latar bermotif kawung tipis, hero dengan ilustrasi SVG, kartu kegiatan berkepala gradien, cincin progres, dan 10 lencana pencapaian (Beranda dan Portofolio).
 - Konfeti muncul saat misi atau penyelidikan tuntas dan saat kuis lulus. Konfeti tidak tampil bila "Kurangi animasi" aktif atau sistem meminta gerak dikurangi.
 - Huruf Plus Jakarta Sans disimpan di `assets/fonts` (lisensi SIL Open Font License, lihat `assets/fonts/OFL.txt`) sehingga tetap tampil saat offline.
+- Animasi:
+  - transisi masuk halaman, kartu yang muncul bertahap saat digulir, angka statistik yang menghitung naik, dan cincin progres yang terisi
+  - hero hidup: gumpalan cahaya bergerak, teks berkilau, kaca pembesar bergoyang, dan bintang berkelip
+  - lencana berkilau dan popup "Lencana baru!" saat lencana baru diraih
+  - goyang untuk jawaban salah dan denyut untuk jawaban benar
+  - efek riak saat tombol diklik, denyut pada tahap yang sedang aktif, dan slide antartahap di Mode Kelas
+  
+  Animasi hanya berjalan saat pindah halaman (bukan saat render ulang) dan otomatis mati bila "Kurangi animasi" aktif atau sistem meminta gerak dikurangi.
 - Mode kontras tinggi menimpa semua warna, gradien, dan motif.
 
 ### Lambang negara
@@ -61,7 +69,7 @@ Versi online: https://khaidir16.github.io/web-5-dan-6-jelajah-pancasila/ (GitHub
 
 Deploy ke hosting statis lain (Vercel, Netlify) juga bisa dengan mengunggah seluruh folder. Mode offline hanya aktif bila dibuka lewat `http://localhost` atau `https://`.
 
-**Setiap kali mengubah berkas, naikkan `VERSION` di `sw.js`** (mis. `jelajah-v3`) dan pastikan daftar `ASSETS` memuat semua berkas. Jika tidak, pengguna lama tetap memakai berkas dari cache.
+**Setiap kali mengubah berkas, naikkan `VERSION` di `sw.js`** (mis. `jelajah-v5`) dan pastikan daftar `ASSETS` memuat semua berkas. Jika tidak, pengguna lama tetap memakai berkas dari cache.
 
 ## Struktur
 

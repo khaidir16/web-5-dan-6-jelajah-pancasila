@@ -186,6 +186,8 @@
     Object.assign(k, { stage: next, reveal: 0, key: false });
     resetTimer(kind);
     App.render({ focusSel: "#kelas-title" });
+    const body = document.querySelector(".kelas-body");
+    if (body && App.motionOK()) body.classList.add(dir > 0 ? "slide-next" : "slide-prev");
   }
 
   App.actions["kelas-stage"] = (el) => goStage(Number(el.dataset.dir));

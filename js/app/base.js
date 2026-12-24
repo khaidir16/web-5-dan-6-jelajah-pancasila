@@ -98,6 +98,7 @@
 
   App.save = function () {
     App.state.updatedAt = new Date().toISOString();
+    if (App.checkBadges) App.checkBadges();
     return writeJSON(KEY, App.state);
   };
   App.saveDosen = () => {
@@ -331,10 +332,12 @@
   };
   App.stageDots = (st, total) => `<span class="dots" aria-hidden="true">${Array.from({ length: total || 6 }, (_, i) => `<i class="${st && st["s" + (i + 1)] ? "on" : ""}"></i>`).join("")}</span>`;
 
+  /** Animasi hanya berjalan bila pengguna tidak memilih "kurangi animasi" di aplikasi maupun di sistem. */
+  App.motionOK = () => !App.state.settings.motion && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
   /** Konfeti singkat saat kegiatan tuntas; dilewati bila pengguna memilih kurangi animasi. */
   App.celebrate = function () {
-    const reduce = App.state.settings.motion || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    if (reduce || document.querySelector(".confetti")) return;
+    if (!App.motionOK() || document.querySelector(".confetti")) return;
     const box = document.createElement("div");
     box.className = "confetti";
     box.setAttribute("aria-hidden", "true");
@@ -367,6 +370,28 @@
     list.push({ ikon: "💭", nama: "Pembelajar Reflektif", syarat: "Isi semua pertanyaan refleksi", ok: refl });
     return list;
   };
+  /** Catat lencana yang sudah diraih; lencana baru ditampilkan sebagai popup. */
+  App.checkBadges = function (silent) {
+    const earned = App.badges(App.state).filter((b) => b.ok);
+    if (!Array.isArray(App.state.badgesSeen) || silent) {
+      App.state.badgesSeen = earned.map((b) => b.nama);
+      return;
+    }
+    const fresh = earned.filter((b) => !App.state.badgesSeen.includes(b.nama));
+    if (!fresh.length) return;
+    App.state.badgesSeen = App.state.badgesSeen.concat(fresh.map((b) => b.nama));
+    fresh.forEach((b, i) => setTimeout(() => App.showBadge(b), i * 1200));
+  };
+  App.showBadge = function (b) {
+    const el = document.createElement("div");
+    el.className = "badge-pop";
+    el.setAttribute("role", "status");
+    el.innerHTML = `<span class="medal" aria-hidden="true">${esc(b.ikon)}</span><span><small>Lencana baru!</small><strong>${esc(b.nama)}</strong></span>`;
+    document.body.appendChild(el);
+    App.celebrate();
+    setTimeout(() => el.remove(), 4300);
+  };
+
   App.badgeGrid = (list) =>
     `<div class="badges">${list
       .map((b) => `<div class="badge ${b.ok ? "" : "locked"}" title="${esc(b.syarat)}"><div class="medal" aria-hidden="true">${esc(b.ikon)}</div><strong>${esc(b.nama)}</strong><span>${b.ok ? "Diraih ✓" : esc(b.syarat)}</span></div>`)
