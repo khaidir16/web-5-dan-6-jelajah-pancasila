@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JELAJAH Pancasila — Discovery & Inquiry Terpadu</title>
+    <meta name="description" content="Laboratorium pembelajaran Discovery dan Inquiry Learning terpadu Pendidikan Pancasila SD untuk mahasiswa dan dosen." />
+    <meta name="theme-color" content="#0f6b5c" />
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#app">Langsung ke isi</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="#/beranda" aria-label="JELAJAH Pancasila, ke beranda">
+          <img src="assets/logo.svg" alt="" width="36" height="36" />
+          <span><strong>JELAJAH</strong><small>Discovery · Inquiry Pancasila</small></span>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" data-action="toggle-nav">Menu</button>
+        <nav id="main-nav" class="main-nav" aria-label="Navigasi utama">
+          <a href="#/beranda" data-nav="beranda">Beranda</a>
+          <a href="#/materi" data-nav="materi">Materi</a>
+          <a href="#/penemuan" data-nav="penemuan">Misi Penemuan</a>
+          <a href="#/penyelidikan" data-nav="penyelidikan">Penyelidikan</a>
+          <a href="#/kuis" data-nav="kuis">Kuis</a>
+          <a href="#/refleksi" data-nav="refleksi">Refleksi &amp; Sikap</a>
+          <a href="#/lkpd" data-nav="lkpd">LKPD</a>
+          <a href="#/portofolio" data-nav="portofolio">Portofolio</a>
+          <a href="#/dosen" data-nav="dosen" class="nav-dosen">Dosen</a>
+          <a href="#/pengaturan" data-nav="pengaturan" aria-label="Pengaturan">⚙</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="app" class="container" tabindex="-1">
+      <noscript><p class="alert alert-warn">Aktifkan JavaScript untuk memakai JELAJAH.</p></noscript>
+    </main>
+
+    <footer class="site-footer">
+      <p>JELAJAH — Jelajah Penemuan &amp; Penyelidikan Pendidikan Pancasila (Discovery–Inquiry Learning).</p>
+      <p class="muted">Data tersimpan di browser perangkat ini (localStorage). Gunakan menu Portofolio untuk mencadangkan.</p>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="print-area" aria-hidden="true"></div>
+
+    <script src="js/core.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/app/base.js"></script>
+    <script src="js/app/home.js"></script>
+    <script src="js/app/discovery.js"></script>
+    <script src="js/app/inquiry.js"></script>
+    <script src="js/app/evaluasi.js"></script>
+    <script src="js/app/lkpd.js"></script>
+    <script src="js/app/portofolio.js"></script>
+    <script src="js/app/dosen.js"></script>
+    <script src="js/app/main.js"></script>
+  </body>
+</html>
