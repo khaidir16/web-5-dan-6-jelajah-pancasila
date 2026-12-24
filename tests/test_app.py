@@ -75,6 +75,29 @@ class CoreLogic(Base):
             weights: Object.values(DATA.FINAL_WEIGHTS).reduce((a, b) => a + b, 0),
             final: C.finalScore({disc: 100, inq: 75, kuis: 100}, DATA.FINAL_WEIGHTS),
             appId: C.APP_ID,
+            sealOk: C.checkSeal(C.seal({a: 1, b: {y: 2, x: [1, 2]}})),
+            sealOrder: C.seal({b: {x: [1, 2], y: 2}, a: 1}).seal === C.seal({a: 1, b: {y: 2, x: [1, 2]}}).seal,
+            sealTamper: (() => { const o = C.seal({a: 1, b: 2}); o.b = 3; return C.checkSeal(o); })(),
+            sealNone: C.checkSeal({a: 1}),
+            items: C.itemAnalysis([{id:'x', answer:1}, {id:'y', answer:0}, {id:'z', answer:2}],
+              [{order:['x','y'], answers:{x:1, y:1}}, {order:['x','y'], answers:{x:1}}, {order:['x'], answers:{x:0}}]),
+            dist: C.stageDistribution(['a', 'b'], [{a:{s1:{}, s2:{}}}, {a:{s1:{}}}, {a:{opened:['c1']}}, {}], 6),
+            fit: [C.fitWithin(1280, 960, 640), C.fitWithin(300, 200, 640)],
+            alloc: C.allocateMinutes(56, [1, 1, 2, 2, 1.5, 1.5]),
+            plan: (() => { const q = C.pickQuiz(DATA.QUIZ, DATA.QUIZ_PLAN); return {n: q.length, hots: q.filter(x => x.level === 'HOTS').length, uniq: new Set(q.map(x => x.id)).size}; })(),
+            levels: DATA.QUIZ.every(q => DATA.QUIZ_LEVELS[q.level]),
+            bankOk: Object.entries(DATA.QUIZ_PLAN).every(([lv, n]) => DATA.QUIZ.filter(q => q.level === lv).length >= n),
+            cekOk: DATA.MISSIONS.concat(DATA.INVESTIGATIONS).every(x => x.cek.length === 3 && x.cek.every(q => q.answer < q.opsi.length)),
+            badMission: C.validateCustomMission({id:'k-a', judul:'A', fase:'F', tema:'T', ringkas:'R', kesimpulanModel:'K', narasi:['n'], pemantik:['p'],
+              clues:[{id:'c1', judul:'x', isi:'y'}, {id:'c2', judul:'x', isi:'y'}], konsep:['k'],
+              matching:{instruksi:'i', options:[{value:'1', label:'S1'}, {value:'2', label:'S2'}], items:[{id:'m1', teks:'a', key:'1'}, {id:'m2', teks:'b', key:'2'}, {id:'m3', teks:'c', key:'9'}]}}),
+            builtinAsCustom: C.validateCustomMission(DATA.MISSIONS[0]).ok,
+            invAsCustom: C.validateCustomInvestigation(Object.assign({}, DATA.INVESTIGATIONS[0], {id: 'k-x'})).ok,
+            kontenBad: C.validateKonten({app: 'lain', type: 'konten'}).ok,
+            models: DATA.MODELS.length,
+            nullClues: (() => { try { return C.validateCustomMission({id:'k-a', clues:[null, null], matching:{options:[null], items:[null]}}).ok; } catch (e) { return 'throw'; } })(),
+            badSubId: C.validateCustomInvestigation(Object.assign({}, DATA.INVESTIGATIONS[0], {id: 'k-x',
+              rumusanOpsi: DATA.INVESTIGATIONS[0].rumusanOpsi.map((o, i) => i ? o : Object.assign({}, o, {id: '"><img src=x>'}))})).ok,
           };
         }"""
         )
@@ -91,6 +114,32 @@ class CoreLogic(Base):
         self.assertAlmostEqual(r["weights"], 1.0)
         self.assertEqual(r["final"], 90)
         self.assertEqual(r["appId"], "jelajah-pancasila")
+        self.assertEqual(r["sealOk"], "utuh")
+        self.assertTrue(r["sealOrder"])
+        self.assertEqual(r["sealTamper"], "berubah")
+        self.assertEqual(r["sealNone"], "tanpa")
+        items = {i["id"]: i for i in r["items"]}
+        self.assertEqual((items["x"]["n"], items["x"]["correct"], items["x"]["p"]), (3, 2, 0.67))
+        self.assertEqual((items["y"]["n"], items["y"]["p"]), (2, 0))
+        self.assertIsNone(items["z"]["p"])
+        self.assertEqual(r["items"][0]["id"], "y")  # tersukar di atas
+        self.assertEqual(r["dist"][0]["started"], 3)
+        self.assertEqual(r["dist"][0]["counts"][:3], [1, 1, 1])
+        self.assertEqual(r["dist"][1]["started"], 0)
+        self.assertEqual(r["fit"], [{"w": 640, "h": 480}, {"w": 300, "h": 200}])
+        self.assertEqual(sum(r["alloc"]), 56)
+        self.assertEqual(r["plan"], {"n": 15, "hots": 5, "uniq": 15})
+        self.assertTrue(r["levels"])
+        self.assertTrue(r["bankOk"])
+        self.assertTrue(r["cekOk"])
+        self.assertFalse(r["badMission"]["ok"])
+        self.assertIn("daftar pilihan", r["badMission"]["errors"][0])
+        self.assertFalse(r["builtinAsCustom"])  # ID bawaan tidak diawali k-
+        self.assertTrue(r["invAsCustom"])
+        self.assertFalse(r["kontenBad"])
+        self.assertEqual(r["models"], 10)
+        self.assertIs(r["nullClues"], False)
+        self.assertFalse(r["badSubId"])
         self.assertEqual(self.errors, [])
         ctx.close()
 
@@ -158,6 +207,16 @@ class EndToEnd(Base):
         page.check("input[name='konsep'][value='0']")
         self.submit(page, "disc6")
         self.assertIn("Misi tuntas", page.inner_text("#app"))
+        cek = page.evaluate("() => DATA.MISSIONS.find(m => m.id === 'rahasia-garuda').cek.map(q => [q.id, q.answer])")
+        page.check(f"#cek-{cek[0][0]}-{(cek[0][1] + 1) % 4}")  # satu jawaban salah
+        for qid, ans in cek[1:]:
+            page.check(f"#cek-{qid}-{ans}")
+        self.submit(page, "cek")
+        self.assertIn("2/3", page.inner_text("#app"))
+        page.check(f"#cek-{cek[0][0]}-{cek[0][1]}")
+        self.submit(page, "cek")
+        self.assertIn("3/3", page.inner_text("#app"))
+        self.assertIn("percobaan ke-2", page.inner_text("#app"))
         stored = page.evaluate("() => JSON.parse(localStorage.getItem('jelajah.v1')).disc['rahasia-garuda']")
         self.assertEqual(stored["s2"]["dugaan"], dugaan)  # dugaan awal tetap utuh
         self.assertFalse(stored["s4"]["firstCorrect"])
@@ -186,16 +245,25 @@ class EndToEnd(Base):
         self.assertIn("Tahap 4 dari 6", page.inner_text("#app"))
 
         self.assertTrue(page.locator("button[data-action='inq4-done']").is_disabled())
-        for sumber, temuan, jenis in [
+        photo = os.path.join(ROOT, "assets", "icon-512.png")
+        for i, (sumber, temuan, jenis) in enumerate([
             ("Observasi", "Ada tiga kantong sampah plastik", "kewajiban"),
             ("Wawancara", "Semua warga boleh memakai taman", "hak"),
             ("Dokumen", "Aturan: gunakan ayunan bergantian <b>x</b>", "keduanya"),
-        ]:
+        ]):
+            if i == 0:
+                page.set_input_files("#dt-foto", photo)
             page.select_option("#dt-sumber", sumber)
             page.fill("form[data-handler='inqData'] textarea[name='temuan']", temuan)
             page.select_option("#dt-jenis", jenis)
             self.submit(page, "inqData")
         self.assertIn("Tabel data (3)", page.inner_text("#app"))
+        page.wait_for_selector("#app td img.thumb")
+        self.assertEqual(page.locator("#app td img.thumb").count(), 1)
+        foto = page.evaluate("() => JSON.parse(localStorage.getItem('jelajah.v1')).inq.masyarakat.data.find(d => d.foto).foto")
+        self.assertTrue(foto.startswith("data:image/jpeg;base64,"))
+        dims = page.evaluate("(src) => new Promise(r => { const i = new Image(); i.onload = () => r([i.width, i.height]); i.src = src; })", foto)
+        self.assertEqual(dims, [512, 512])  # di bawah batas 640 px, ukuran asli dipertahankan
         self.assertEqual(page.locator("#app td b").count(), 0)
         page.click("button[data-action='inq4-done']")
         self.assertIn("Tahap 5 dari 6", page.inner_text("#app"))
@@ -227,11 +295,14 @@ class EndToEnd(Base):
         # ---- Kuis (jawab semua benar) ----
         page.goto(self.url + "#/kuis")
         page.click("button[data-action='quiz-start']")
-        answers = page.evaluate("() => Object.fromEntries(DATA.QUIZ.map(q => [q.id, q.answer]))")
-        for qid, ans in answers.items():
+        answers = page.evaluate("() => App.ui.quiz.order.map(id => [id, DATA.QUIZ.find(q => q.id === id).answer])")
+        self.assertEqual(len(answers), 15)
+        for qid, ans in answers:
             page.check(f"#q-{qid}-{ans}")
         self.submit(page, "quiz")
         self.assertIn("Tuntas", page.inner_text("#app"))
+        self.assertIn("HOTS (C4–C6)", page.inner_text("#app"))
+        self.assertIn("5/5", page.inner_text("#app"))
 
         # ---- Refleksi & sikap ----
         page.goto(self.url + "#/refleksi")
@@ -275,10 +346,48 @@ class EndToEnd(Base):
         # ---- Dosen ----
         dctx, dpage = self.new_page()
         dpage.goto(self.url + "#/dosen")
-        dpage.set_input_files("input[data-change='dosen-import']", pf_path)
+        tampered = dict(pf)
+        tampered["data"] = json.loads(json.dumps(pf["data"]))
+        tampered["data"]["profile"]["nim"] = "2201999"
+        tampered["data"]["quiz"]["attempts"][0]["score"] = 100
+        tp_path = os.path.join(tmp, "palsu.json")
+        with open(tp_path, "w", encoding="utf-8") as fh:
+            json.dump(tampered, fh)
+        dpage.set_input_files("input[data-change='dosen-import']", [pf_path, tp_path])
+        dpage.wait_for_selector("text=2201999")
         self.assertIn("2201002", dpage.inner_text("#app"))
+        row_ok = dpage.locator("tr", has_text="2201002").inner_text()
+        row_bad = dpage.locator("tr", has_text="2201999").inner_text()
+        self.assertIn("Berkas utuh", row_ok)
+        self.assertIn("diubah", row_bad)
+        stored_dosen = dpage.evaluate("() => localStorage.getItem('jelajah.dosen.v1')")
+        self.assertNotIn("data:image", stored_dosen)
+        self.assertNotIn("grades", stored_dosen)
+        evil = json.loads(json.dumps(pf))
+        evil["data"]["profile"]["nim"] = "6660000"
+        evil["data"]["disc"]["simbol-sila"] = {"s1": {"pengamatan": "x", "at": "2026-01-01"}, "cek": {"correct": "<img src=x onerror=window.__x=1>", "total": 3, "tries": 1}}
+        evil["data"]["konten"] = {"missions": [{"id": "k-a", "clues": [None, None]}], "investigations": []}
+        ev_path = os.path.join(tmp, "jahat.json")
+        with open(ev_path, "w", encoding="utf-8") as fh:
+            json.dump(evil, fh)
+        dpage.set_input_files("input[data-change='dosen-import']", ev_path)
+        dpage.wait_for_selector("text=6660000")
+        dpage.goto(self.url + "#/dosen/6660000")
+        dpage.click("#dtab-disc")
+        self.assertEqual(dpage.locator("#dosen-panel img").count(), 0)
+        self.assertIsNone(dpage.evaluate("window.__x"))
+        dpage.goto(self.url + "#/dosen")
+        dpage.click("button[data-action='dosen-del'][data-nim='6660000']")
+        dpage.click("#dltab-analitik")
+        panel = dpage.inner_text("#dosen-list-panel")
+        self.assertIn("Analisis butir kuis", panel)
+        self.assertIn("Sebaran tahap: misi Discovery", panel)
+        self.assertIn("Angka Rahasia pada Bulu Garuda", panel)
+        dpage.click("#dltab-daftar")
+        dpage.click("button[data-action='dosen-del'][data-nim='2201999']")
         self.assertEqual(dpage.locator("#app td img").count(), 0)
         dpage.goto(self.url + "#/dosen/2201002")
+        dpage.click("#dtab-penilaian")
         for c in ["d1", "d2", "d3", "d4", "d5", "d6"]:
             dpage.check(f"#rb-disc-{c}-4")
         for c in ["i1", "i2", "i3", "i4", "i5", "i6"]:
@@ -288,6 +397,7 @@ class EndToEnd(Base):
         dpage.fill("form[data-handler='dosen-catatan'] textarea", "Hipotesis sudah baik, tambah sumber data.")
         self.submit(dpage, "dosen-catatan")
         dpage.click("#dtab-inq")
+        self.assertEqual(dpage.locator("#dosen-panel img.thumb").count(), 1)  # foto tersedia selama sesi impor
         self.assertIn("Taman Bermain RT yang Kotor", dpage.inner_text("#dosen-panel"))
         dpage.click("#dtab-penilaian")
         with dpage.expect_download() as dl:
@@ -308,6 +418,25 @@ class EndToEnd(Base):
 
         # ---- Mahasiswa impor umpan balik ----
         page.goto(self.url + "#/portofolio")
+        with open(fb_path, encoding="utf-8") as fh:
+            fb_fake = json.load(fh)
+        fb_fake["nilaiAkhir"] = 100
+        fake_path = os.path.join(tmp, "umpan-palsu.json")
+        with open(fake_path, "w", encoding="utf-8") as fh:
+            json.dump(fb_fake, fh)
+        page.set_input_files("input[data-change='import-feedback']", fake_path)
+        page.wait_for_selector("#toast.show")
+        self.assertIn("tidak utuh", page.inner_text("#toast"))
+        fb_old = dict(fb_fake)
+        fb_old["nilaiAkhir"] = 90
+        fb_old.pop("seal", None)
+        old_path = os.path.join(tmp, "umpan-lama.json")
+        with open(old_path, "w", encoding="utf-8") as fh:
+            json.dump(fb_old, fh)
+        page.evaluate("document.getElementById('toast').className = 'toast'")
+        page.set_input_files("input[data-change='import-feedback']", old_path)
+        page.wait_for_selector("#toast.show")
+        self.assertIn("tanpa segel", page.inner_text("#toast"))
         page.set_input_files("input[data-change='import-feedback']", fb_path)
         page.wait_for_selector("text=Umpan balik dosen")
         self.assertIn("tambah sumber data", page.inner_text("#app"))
@@ -329,11 +458,168 @@ class EndToEnd(Base):
         page.reload()
         self.assertEqual(page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--scale').trim()"), "1.3")
 
-        for route in ["beranda", "materi", "penemuan", "penyelidikan", "kuis", "refleksi", "lkpd", "portofolio", "dosen", "tidak-ada"]:
+        for route in ["beranda", "materi", "penemuan", "penyelidikan", "kuis", "refleksi", "lkpd", "modul", "kelas", "konten", "portal", "portofolio", "dosen", "tidak-ada"]:
             page.goto(self.url + "#/" + route)
             self.assertTrue(page.inner_text("#app h1"))
 
         self.assertEqual(self.errors, [])
+        ctx.close()
+
+
+class TeacherTools(Base):
+    def submit(self, page, handler):
+        page.click(f"form[data-handler='{handler}'] button[type='submit']")
+
+    def test_konten_modul_kelas_portal(self):
+        ctx, page = self.new_page()
+        tmp = tempfile.mkdtemp()
+        page.fill("input[name='nama']", "Dewi")
+        page.fill("input[name='nim']", "2201003")
+        self.submit(page, "profile")
+
+        # ---- Editor konten: misi kustom dengan validasi ----
+        page.goto(self.url + "#/konten")
+        page.click("#ktab-misi")
+        form = "form[data-handler='konten-misi']"
+        page.fill(f"{form} input[name='judul']", "Rumah Adat <b>Daerahku</b>")
+        page.fill(f"{form} input[name='tema']", "Rumah adat")
+        page.fill(f"{form} input[name='ringkas']", "Mencocokkan rumah adat dengan provinsinya.")
+        page.fill(f"{form} textarea[name='narasi']", "Kelas membuat album rumah adat Nusantara.")
+        page.fill(f"{form} textarea[name='pemantik']", "Dari mana asal rumah ini?")
+        page.fill(f"{form} textarea[name='clues']", "Rumah Gadang | Atap bergonjong dari Sumatera Barat\nJoglo | Rumah adat Jawa Tengah")
+        page.check(f"{form} input[name='tipe'][value='kustom']")
+        page.fill(f"{form} textarea[name='pilihan']", "Sumatera Barat\nJawa Tengah\nPapua")
+        page.fill(f"{form} textarea[name='butir']", "Rumah Gadang | 1\nJoglo | Jawa Tengah\nHonai | 9")
+        page.fill(f"{form} textarea[name='konsep']", "Setiap daerah punya rumah adat khas")
+        page.fill(f"{form} textarea[name='kesimpulanModel']", "Rumah adat menunjukkan keberagaman budaya Indonesia.")
+        self.submit(page, "konten-misi")
+        self.assertIn("daftar pilihan", page.inner_text("#konten-errors"))
+        page.fill(f"{form} textarea[name='butir']", "Rumah Gadang | 1\nJoglo | Jawa Tengah\nHonai | Papua")
+        self.submit(page, "konten-misi")
+        self.assertIn("Rumah Adat <b>Daerahku</b>", page.inner_text("#konten-panel"))
+        self.assertEqual(page.locator("#konten-panel b").count(), 0)
+        mid = page.evaluate("() => JSON.parse(localStorage.getItem('jelajah.v1')).konten.missions[0].id")
+        self.assertTrue(mid.startswith("k-"))
+
+        page.goto(self.url + "#/penemuan")
+        self.assertIn("Rumah Adat", page.inner_text("#app"))
+        page.goto(self.url + f"#/penemuan/{mid}")
+        page.fill("textarea[name='pengamatan']", "Ada gambar rumah dengan atap runcing dan tiang")
+        self.submit(page, "disc1")
+        page.goto(self.url + "#/beranda")
+        self.assertIn("1/24", page.inner_text("#app"))  # 4 misi x 6 tahap
+
+        # Sunting lalu ekspor paket
+        page.goto(self.url + "#/konten")
+        page.click("button[data-action='konten-edit']")
+        self.assertEqual(page.input_value(f"{form} textarea[name='butir']"), "Rumah Gadang | 1\nJoglo | 2\nHonai | 3")
+        page.fill(f"{form} input[name='judul']", "Rumah Adat Nusantara")
+        page.fill(f"{form} textarea[name='butir']", "Rumah Gadang | 1\nJoglo | 2\nHonai | 7")
+        self.submit(page, "konten-misi")
+        self.assertIn("daftar pilihan", page.inner_text("#konten-errors"))
+        self.assertEqual(page.input_value(f"{form} input[name='judul']"), "Rumah Adat Nusantara")
+        self.assertIn("Honai | 7", page.input_value(f"{form} textarea[name='butir']"))
+        page.fill(f"{form} textarea[name='butir']", "Rumah Gadang | 1\nJoglo | 2\nHonai | 3")
+        self.submit(page, "konten-misi")
+        self.assertIn("Rumah Adat Nusantara", page.inner_text("#konten-panel"))
+        with page.expect_download() as dl:
+            page.click("button[data-action='konten-export']")
+        pk_path = os.path.join(tmp, "paket.json")
+        dl.value.save_as(pk_path)
+
+        # ---- Modul ajar ----
+        page.goto(self.url + "#/modul")
+        page.fill("#md-sekolah", "SD Uji Coba")
+        page.press("#md-sekolah", "Tab")
+        self.assertNotEqual(page.evaluate("document.activeElement.id"), "md-sekolah")
+        prev = page.inner_text("#modul-preview")
+        self.assertIn("SD Uji Coba", prev)
+        self.assertIn("MODUL AJAR PENDIDIKAN PANCASILA", prev)
+        self.assertIn("Pertemuan 2 — Inquiry Learning", prev)
+        self.assertIn("Dewi", prev)
+        page.select_option("#md-type", "inq")
+        page.select_option("#md-item", "rumah")
+        page.fill("#md-jp", "3")
+        page.press("#md-jp", "Tab")
+        prev = page.inner_text("#modul-preview")
+        self.assertIn("hak dan kewajiban anak di rumah", prev)
+        self.assertIn("3 JP × 35 menit", prev)
+        self.assertNotIn("Discovery Learning", prev.split("C. Lampiran")[0])
+        with page.expect_download() as dl:
+            page.click("button[data-action='modul-doc']")
+        self.assertTrue(dl.value.suggested_filename.startswith("Modul-Ajar-inq-rumah"))
+
+        # ---- Mode kelas ----
+        page.goto(self.url + "#/kelas/inq/rumah")
+        self.assertTrue(page.evaluate("document.body.classList.contains('kelas-mode')"))
+        self.assertFalse(page.is_visible(".site-header"))
+        for _ in range(3):
+            page.click("button[data-action='kelas-stage'][data-dir='1']")
+        self.assertIn("Mengumpulkan data", page.inner_text("#kelas-title"))
+        self.assertEqual(page.locator(".kelas .clue").count(), 0)
+        page.click("#kelas-reveal")
+        self.assertEqual(page.locator(".kelas .clue").count(), 1)
+        page.keyboard.press("ArrowRight")
+        self.assertIn("Menguji hipotesis", page.inner_text("#kelas-title"))
+        self.assertNotIn("→ Hak", page.inner_text(".kelas-body"))
+        page.click("button[data-action='kelas-key']")
+        self.assertIn("→ Hak", page.inner_text(".kelas-body"))
+        self.assertEqual(page.evaluate("document.activeElement.id"), "kelas-key")
+        page.click("#timer-toggle")
+        page.wait_for_timeout(1300)
+        self.assertNotEqual(page.inner_text("#kelas-timer"), "10:00")
+        page.keyboard.press("Escape")
+        page.wait_for_function("location.hash === '#/kelas'")
+        self.assertFalse(page.evaluate("document.body.classList.contains('kelas-mode')"))
+        page.fill("#acak-nama", "\n".join(f"Siswa {i}" for i in range(1, 8)))
+        page.fill("#acak-jumlah", "3")
+        self.submit(page, "acak-kelompok")
+        self.assertEqual(page.locator("h3", has_text="Kelompok").count(), 3)
+
+        # ---- Portal ----
+        page.goto(self.url + "#/portal")
+        self.assertIn("Group Investigation", page.inner_text("#app"))
+        page.check("#goal-konsep")
+        self.assertIn("Discovery Learning", page.inner_text("#rek-hasil"))
+        self.assertNotIn("Inquiry Learning", page.inner_text("#rek-hasil"))
+
+        # ---- Portofolio dengan konten kustom terbaca dosen; paket konten di perangkat lain ----
+        page.goto(self.url + "#/portofolio")
+        with page.expect_download() as dl:
+            page.click("button[data-action='export-portfolio']")
+        pf_path = os.path.join(tmp, "pf.json")
+        dl.value.save_as(pf_path)
+        dctx, dpage = self.new_page()
+        dpage.goto(self.url + "#/dosen")
+        dpage.set_input_files("input[data-change='dosen-import']", pf_path)
+        dpage.goto(self.url + "#/dosen/2201003")
+        dpage.click("#dtab-disc")
+        self.assertIn("Rumah Adat Nusantara — 1/6", dpage.inner_text("#dosen-panel"))
+        dpage.goto(self.url + "#/konten")
+        dpage.set_input_files("input[data-change='konten-import']", pk_path)
+        dpage.wait_for_selector("text=Rumah Adat Nusantara")
+        dctx.close()
+
+        self.assertEqual(self.errors, [])
+        ctx.close()
+
+
+class Offline(Base):
+    def test_works_offline(self):
+        ctx, page = self.new_page()
+        page.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)")
+        page.wait_for_function("caches.open('jelajah-v2').then(c => c.keys()).then(k => k.length >= 20)")
+        page.evaluate("caches.open('prakarsa-v2').then(c => c.put('/x', new Response('x')))")
+        page.goto(self.url.replace("index.html", "manifest.webmanifest"))
+        page.goto(self.url)
+        self.assertIn("Laboratorium Discovery", page.inner_text("#app h1"))
+        self.assertTrue(page.evaluate("caches.has('prakarsa-v2')"))
+        ctx.set_offline(True)
+        page.reload()
+        self.assertIn("Laboratorium Discovery", page.inner_text("#app h1"))
+        page.goto(self.url + "#/materi")
+        self.assertEqual(page.inner_text("#app h1"), "Materi")
+        ctx.set_offline(False)
         ctx.close()
 
 

@@ -48,7 +48,7 @@ th,td{border:1px solid #000;padding:6px 8px;vertical-align:top}.ident{width:auto
       <h2>Petunjuk</h2>
       <ol><li>Amati gambar/cerita bersama kelompokmu.</li><li>Kerjakan setiap langkah secara berurutan.</li><li>Jangan melihat kunci jawaban; temukan sendiri!</li><li>Tanyakan kepada guru jika ada yang kurang jelas.</li></ol>
       <h2>Stimulus</h2>
-      <div class="box">${m.narasi.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+      <div class="box">${m.narasi.map((p) => `<p>${esc(p)}</p>`).join("")}${m.id === "rahasia-garuda" ? "<p><em>Amati lambang Garuda Pancasila yang terpasang di kelasmu.</em></p>" : ""}</div>
       <h2>Langkah 1 — Ayo Mengamati</h2>
       <p>Apa saja yang kamu amati?</p>${ans(filled, s1.pengamatan)}
       <h2>Langkah 2 — Ayo Bertanya dan Menduga</h2>
@@ -103,7 +103,7 @@ th,td{border:1px solid #000;padding:6px 8px;vertical-align:top}.ident{width:auto
       <p>Jawaban sementara kami:</p>${ans(filled, s3.hipotesis, 2)}
       <h2>Tahap 4 — Mengumpulkan Data</h2>
       <table><thead><tr><th style="width:6%">No</th><th style="width:22%">Sumber</th><th>Temuan</th><th style="width:18%">Hak/Kewajiban</th></tr></thead><tbody>
-      ${data.length ? data.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.sumber)}${d.ket ? " — " + esc(d.ket) : ""}</td><td>${esc(d.temuan)}</td><td>${esc(d.jenis)}</td></tr>`).join("") : emptyRows(5, 4)}</tbody></table>
+      ${data.length ? data.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.sumber)}${d.ket ? " — " + esc(d.ket) : ""}</td><td>${esc(d.temuan)}${d.foto ? " (foto terlampir di portofolio)" : ""}</td><td>${esc(d.jenis)}</td></tr>`).join("") : emptyRows(5, 4)}</tbody></table>
       <h2>Tahap 5 — Menguji Hipotesis</h2>
       <p>Beri tanda centang: termasuk hak atau kewajiban?</p>
       <table><thead><tr><th>Pernyataan</th><th style="width:14%">Hak</th><th style="width:14%">Kewajiban</th></tr></thead><tbody>
@@ -117,13 +117,20 @@ th,td{border:1px solid #000;padding:6px 8px;vertical-align:top}.ident{width:auto
     </div>`;
   }
 
+  App.lkpdFor = (type, item, filled) => (type === "inq" ? lkpdInq(item, filled) : lkpdDisc(item, filled));
+  App.downloadDoc = function (name, html) {
+    const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:21cm 29.7cm;margin:2cm}${LKPD_CSS}</style></head><body>${html}</body></html>`;
+    App.download(name + ".doc", "\ufeff" + doc, "application/msword");
+  };
+
   function current() {
     const l = App.ui.lkpd;
     if (l.type === "inq") {
-      const inv = D.INVESTIGATIONS.find((x) => x.id === l.invId) || D.INVESTIGATIONS[0];
+      const inv = App.findInv(l.invId) || D.INVESTIGATIONS[0];
       return { html: lkpdInq(inv, l.filled), name: "LKPD-Inquiry-" + inv.id };
     }
-    const m = D.MISSIONS.find((x) => x.id === l.missionId) || D.MISSIONS[0];
+    const m = App.findMission(l.missionId) || D.MISSIONS[0];
     return { html: lkpdDisc(m, l.filled), name: "LKPD-Discovery-" + m.id };
   }
   App.lkpdHTML = () => current().html;
@@ -132,8 +139,8 @@ th,td{border:1px solid #000;padding:6px 8px;vertical-align:top}.ident{width:auto
     const l = App.ui.lkpd;
     const sel =
       l.type === "inq"
-        ? `<div class="field"><label for="lk-item">Penyelidikan</label><select id="lk-item" data-change="lkpd" data-key="invId">${D.INVESTIGATIONS.map((x) => `<option value="${x.id}" ${x.id === l.invId ? "selected" : ""}>${esc(x.judul)}</option>`).join("")}</select></div>`
-        : `<div class="field"><label for="lk-item">Misi</label><select id="lk-item" data-change="lkpd" data-key="missionId">${D.MISSIONS.map((x) => `<option value="${x.id}" ${x.id === l.missionId ? "selected" : ""}>${esc(x.judul)}</option>`).join("")}</select></div>`;
+        ? `<div class="field"><label for="lk-item">Penyelidikan</label><select id="lk-item" data-change="lkpd" data-key="invId">${App.investigations().map((x) => `<option value="${x.id}" ${x.id === l.invId ? "selected" : ""}>${esc(x.judul)}</option>`).join("")}</select></div>`
+        : `<div class="field"><label for="lk-item">Misi</label><select id="lk-item" data-change="lkpd" data-key="missionId">${App.missions().map((x) => `<option value="${x.id}" ${x.id === l.missionId ? "selected" : ""}>${esc(x.judul)}</option>`).join("")}</select></div>`;
     return `<div class="page-head"><h1>LKPD</h1><p>Lembar Kerja Peserta Didik siap cetak untuk siswa SD. Pilih versi kosong (untuk dibagikan) atau terisi jawaban Anda (contoh/portofolio).</p></div>
       <div class="card"><div class="grid grid-3">
         <div class="field"><label for="lk-type">Jenis LKPD</label><select id="lk-type" data-change="lkpd" data-key="type">
@@ -163,9 +170,7 @@ th,td{border:1px solid #000;padding:6px 8px;vertical-align:top}.ident{width:auto
   App.actions["lkpd-print"] = () => App.printHTML(App.lkpdHTML());
   App.actions["lkpd-doc"] = () => {
     const c = current();
-    const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-<head><meta charset="utf-8"><title>${esc(c.name)}</title><style>@page{size:21cm 29.7cm;margin:2cm}${LKPD_CSS}</style></head><body>${c.html}</body></html>`;
-    App.download(c.name + (App.ui.lkpd.filled ? "-terisi" : "") + ".doc", "\ufeff" + doc, "application/msword");
+    App.downloadDoc(c.name + (App.ui.lkpd.filled ? "-terisi" : ""), c.html);
     App.toast("LKPD diunduh.");
   };
 })();

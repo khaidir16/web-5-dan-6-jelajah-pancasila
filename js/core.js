@@ -161,6 +161,15 @@
     return { correct, total, answered, complete: answered === total, allCorrect: total > 0 && correct === total, score: total === 0 ? 0 : Math.round((correct / total) * 10000) / 100, detail };
   }
 
+  /** Ambil soal acak per level sesuai rencana, mis. {LOTS: 8, HOTS: 5}; urutan akhir ikut diacak. */
+  function pickQuiz(bank, plan, rng) {
+    const picked = [];
+    for (const [level, n] of Object.entries(plan)) {
+      picked.push(...shuffle(bank.filter((q) => q.level === level), rng).slice(0, n));
+    }
+    return shuffle(picked, rng);
+  }
+
   function shuffle(list, rng) {
     const random = rng || Math.random;
     const copy = list.slice();
@@ -207,6 +216,178 @@
     let n = 0;
     for (let i = 1; i <= total; i += 1) if (doneMap && doneMap[i]) n += 1;
     return n;
+  }
+
+
+  // ---------- Penanda keaslian (checksum, bukan kriptografi) ----------
+  const SEAL_SALT = "jelajah-pancasila:seal:v1";
+
+  /** JSON dengan kunci objek terurut agar hasilnya stabil di semua perangkat. */
+  function stableStringify(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value === undefined ? null : value);
+    if (Array.isArray(value)) return "[" + value.map((v) => stableStringify(v === undefined ? null : v)).join(",") + "]";
+    const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
+    return "{" + keys.map((k) => JSON.stringify(k) + ":" + stableStringify(value[k])).join(",") + "}";
+  }
+
+  // cyrb53 (domain publik): hash 53-bit yang cepat dan cukup untuk mendeteksi perubahan.
+  function checksum(str) {
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i += 1) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, "0");
+  }
+
+  /** Segel berkas: semua isi kecuali kolom `seal` itu sendiri. */
+  function sealOf(obj) {
+    const copy = Object.assign({}, obj);
+    delete copy.seal;
+    return checksum(SEAL_SALT + stableStringify(copy));
+  }
+  function seal(obj) {
+    return Object.assign({}, obj, { seal: sealOf(obj) });
+  }
+  /** status: "utuh" | "berubah" | "tanpa" (berkas lama tanpa segel). */
+  function checkSeal(obj) {
+    if (!obj || typeof obj.seal !== "string") return "tanpa";
+    return obj.seal === sealOf(obj) ? "utuh" : "berubah";
+  }
+
+  // ---------- Analitik kelas ----------
+  /**
+   * Analisis butir: attempts = satu percobaan per mahasiswa ({answers}).
+   * Butir hanya dihitung bagi mahasiswa yang mendapat butir itu. p = indeks kesukaran (proporsi benar).
+   */
+  function itemAnalysis(questions, attempts) {
+    return questions
+      .map((q) => {
+        let n = 0;
+        let correct = 0;
+        for (const a of attempts) {
+          const ans = a && a.answers;
+          const shown = a && Array.isArray(a.order) ? a.order.includes(q.id) : ans && Object.prototype.hasOwnProperty.call(ans, q.id);
+          if (!shown) continue;
+          n += 1;
+          if (ans && Number(ans[q.id]) === q.answer && ans[q.id] !== null && ans[q.id] !== undefined) correct += 1;
+        }
+        return { id: q.id, n, correct, p: n ? Math.round((correct / n) * 100) / 100 : null };
+      })
+      .sort((x, y) => (x.p === null) - (y.p === null) || (x.p ?? 0) - (y.p ?? 0));
+  }
+
+  /** Untuk tiap kegiatan: berapa mahasiswa berhenti di tiap jumlah tahap selesai (1..total). */
+  function stageDistribution(ids, stores, total) {
+    return ids.map((id) => {
+      const counts = new Array(total + 1).fill(0);
+      let started = 0;
+      for (const store of stores) {
+        const st = store && store[id];
+        if (!st || !Object.keys(st).length) continue;
+        let n = 0;
+        for (let i = 1; i <= total; i += 1) if (st["s" + i]) n += 1;
+        started += 1;
+        counts[n] += 1;
+      }
+      return { id, started, counts };
+    });
+  }
+
+  function histogram(values, edges) {
+    const bins = edges.map(() => 0);
+    for (const v of values) {
+      if (v === null || v === undefined || Number.isNaN(v)) continue;
+      let idx = edges.findIndex((e) => v >= e.min && v < e.max);
+      if (idx === -1 && v === edges[edges.length - 1].max) idx = edges.length - 1;
+      if (idx !== -1) bins[idx] += 1;
+    }
+    return bins;
+  }
+
+  // ---------- Modul ajar ----------
+  /** Bagi total menit sesuai bobot; hasil bulat yang jumlahnya tepat sama dengan total. */
+  function allocateMinutes(total, weights) {
+    const sum = weights.reduce((a, b) => a + b, 0);
+    if (!sum || total <= 0) return weights.map(() => 0);
+    const raw = weights.map((w) => (total * w) / sum);
+    const out = raw.map(Math.floor);
+    let rest = total - out.reduce((a, b) => a + b, 0);
+    const order = raw.map((r, i) => ({ i, frac: r - Math.floor(r) })).sort((a, b) => b.frac - a.frac);
+    for (let k = 0; rest > 0; k = (k + 1) % order.length, rest -= 1) out[order[k].i] += 1;
+    return out;
+  }
+
+  // ---------- Foto lampiran ----------
+  function fitWithin(w, h, max) {
+    if (!(w > 0 && h > 0)) return { w: 0, h: 0 };
+    const k = Math.min(1, max / Math.max(w, h));
+    return { w: Math.round(w * k), h: Math.round(h * k) };
+  }
+
+  // ---------- Validasi konten kustom ----------
+  const nonEmpty = (v) => typeof v === "string" && v.trim().length > 0;
+  const strList = (v, min) => Array.isArray(v) && v.length >= min && v.every(nonEmpty);
+  const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  // Sub-ID dipakai di atribut HTML dan selektor CSS, jadi hanya huruf, angka, _ dan -.
+  const safeId = (v) => typeof v === "string" && /^[\w-]{1,40}$/.test(v);
+  const objList = (v) => Array.isArray(v) && v.every(isObj);
+
+  function validateCustomMission(m) {
+    const errors = [];
+    if (!isObj(m)) return { ok: false, errors: ["Data misi kosong."] };
+    if (!nonEmpty(m.id) || !/^k-[\w-]+$/.test(m.id)) errors.push("ID misi kustom harus diawali “k-”.");
+    for (const f of ["judul", "fase", "tema", "ringkas", "kesimpulanModel"]) if (!nonEmpty(m[f])) errors.push(`Kolom ${f} wajib diisi.`);
+    if (!strList(m.narasi, 1)) errors.push("Narasi stimulus minimal 1 paragraf.");
+    if (!strList(m.pemantik, 1)) errors.push("Pertanyaan pemantik minimal 1.");
+    if (!objList(m.clues) || m.clues.length < 2 || !m.clues.every((c) => safeId(c.id) && nonEmpty(c.judul) && nonEmpty(c.isi))) errors.push("Kartu petunjuk minimal 2, masing-masing berjudul dan berisi.");
+    const mt = isObj(m.matching) ? m.matching : {};
+    const opts = objList(mt.options) ? mt.options : [];
+    const values = new Set(opts.map((o) => String(o.value)));
+    if (opts.length < 2 || values.size !== opts.length || !opts.every((o) => nonEmpty(String(o.value)) && nonEmpty(o.label))) errors.push("Pilihan pencocokan minimal 2 dan tidak boleh kembar.");
+    if (!nonEmpty(mt.instruksi)) errors.push("Instruksi pencocokan wajib diisi.");
+    if (!objList(mt.items) || mt.items.length < 3) errors.push("Butir pencocokan minimal 3.");
+    else if (!mt.items.every((it) => safeId(it.id) && nonEmpty(it.teks) && values.has(String(it.key)))) errors.push("Setiap butir pencocokan harus punya jawaban yang ada di daftar pilihan.");
+    if (!strList(m.konsep, 1)) errors.push("Konsep kunci minimal 1.");
+    return { ok: errors.length === 0, errors };
+  }
+
+  function validateCustomInvestigation(inv) {
+    const errors = [];
+    if (!isObj(inv)) return { ok: false, errors: ["Data penyelidikan kosong."] };
+    if (!nonEmpty(inv.id) || !/^k-[\w-]+$/.test(inv.id)) errors.push("ID penyelidikan kustom harus diawali “k-”.");
+    for (const f of ["judul", "lingkungan", "fase", "ringkas", "kesimpulanModel", "aksi"]) if (!nonEmpty(inv[f])) errors.push(`Kolom ${f} wajib diisi.`);
+    if (!Array.isArray(inv.sila) || !inv.sila.length || !inv.sila.every((n) => Number.isInteger(n) && n >= 1 && n <= 5)) errors.push("Pilih minimal satu sila (1–5).");
+    if (!strList(inv.fenomena, 1)) errors.push("Fenomena minimal 1 paragraf.");
+    if (!strList(inv.pemantik, 1)) errors.push("Pertanyaan pemantik minimal 1.");
+    const ro = objList(inv.rumusanOpsi) ? inv.rumusanOpsi : [];
+    if (ro.length < 2 || !ro.every((o) => safeId(o.id) && nonEmpty(o.teks) && ["baik", "kurang", "tidak"].includes(o.kategori) && nonEmpty(o.umpanBalik))) errors.push("Pilihan rumusan masalah minimal 2, lengkap dengan kategori dan umpan balik.");
+    else if (ro.filter((o) => o.kategori === "baik").length !== 1) errors.push("Tepat satu rumusan masalah harus berkategori “baik”.");
+    if (!objList(inv.sumber) || !inv.sumber.length || !inv.sumber.every((d) => safeId(d.id) && nonEmpty(d.jenis) && nonEmpty(d.judul) && nonEmpty(d.isi))) errors.push("Sumber data minimal 1, lengkap dengan jenis, judul, dan isi.");
+    const kl = objList(inv.klasifikasi) ? inv.klasifikasi : [];
+    if (kl.length < 4 || !kl.every((k) => safeId(k.id) && nonEmpty(k.teks) && ["hak", "kewajiban"].includes(k.key))) errors.push("Pernyataan klasifikasi minimal 4, masing-masing berkunci hak atau kewajiban.");
+    else if (!kl.some((k) => k.key === "hak") || !kl.some((k) => k.key === "kewajiban")) errors.push("Klasifikasi harus memuat hak dan kewajiban.");
+    return { ok: errors.length === 0, errors };
+  }
+
+  function validateKonten(obj) {
+    if (!obj || obj.app !== APP_ID || obj.type !== "konten") return { ok: false, reason: "Berkas bukan paket konten JELAJAH." };
+    const missions = Array.isArray(obj.missions) ? obj.missions : [];
+    const investigations = Array.isArray(obj.investigations) ? obj.investigations : [];
+    for (const m of missions) {
+      const v = validateCustomMission(m);
+      if (!v.ok) return { ok: false, reason: `Misi “${m && m.judul}”: ${v.errors[0]}` };
+    }
+    for (const i of investigations) {
+      const v = validateCustomInvestigation(i);
+      if (!v.ok) return { ok: false, reason: `Penyelidikan “${i && i.judul}”: ${v.errors[0]}` };
+    }
+    if (!missions.length && !investigations.length) return { ok: false, reason: "Paket konten kosong." };
+    return { ok: true };
   }
 
   // ---------- Portofolio ----------
@@ -256,6 +437,7 @@
     scoreQuiz,
     scoreMatching,
     shuffle,
+    pickQuiz,
     predicate,
     attitudeScore,
     stageAccess,
@@ -264,5 +446,17 @@
     validateFeedback,
     toCSV,
     formatDate,
+    stableStringify,
+    checksum,
+    seal,
+    checkSeal,
+    itemAnalysis,
+    stageDistribution,
+    histogram,
+    fitWithin,
+    allocateMinutes,
+    validateCustomMission,
+    validateCustomInvestigation,
+    validateKonten,
   };
 });

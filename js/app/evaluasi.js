@@ -18,7 +18,7 @@
       .reverse()
       .map((a, i) => `<tr><td>${attempts.length - i}</td><td>${C.formatDate(a.at)}</td><td>${a.correct}/${a.total}</td><td><strong>${a.score}</strong></td><td>${a.score >= D.QUIZ_KKM ? '<span class="chip ok">Tuntas</span>' : '<span class="chip warn">Belum tuntas</span>'}</td></tr>`)
       .join("");
-    return `<div class="page-head"><h1>Kuis Evaluasi</h1><p>${D.QUIZ.length} soal pilihan ganda tentang konsep Discovery–Inquiry, simbol Pancasila, lambang negara, serta hak dan kewajiban. Urutan soal diacak setiap percobaan.</p></div>
+    return `<div class="page-head"><h1>Kuis Evaluasi</h1><p>${Object.values(D.QUIZ_PLAN).reduce((a, b) => a + b, 0)} soal pilihan ganda diambil acak dari bank ${D.QUIZ.length} soal (${Object.entries(D.QUIZ_PLAN).map(([k, n]) => n + " " + k).join(", ")}) tentang konsep Discovery–Inquiry, simbol Pancasila, lambang negara, serta hak dan kewajiban. Soal dan urutannya berbeda setiap percobaan.</p></div>
       <div class="grid grid-3">
         <div class="card"><p class="muted small">KKM</p><p class="stat">${D.QUIZ_KKM}</p></div>
         <div class="card"><p class="muted small">Nilai terbaik</p><p class="stat">${best === null ? "–" : best}</p></div>
@@ -33,7 +33,7 @@
     const items = q.order
       .map((id, i) => {
         const item = qById(id);
-        return `<fieldset class="card" style="margin-bottom:14px"><legend><strong>Soal ${i + 1}.</strong> ${esc(item.soal)}</legend>
+        return `<fieldset class="card" style="margin-bottom:14px"><legend><strong>Soal ${i + 1}.</strong> <span class="chip ${item.level === "HOTS" ? "gold" : "info"}">${esc(item.level)} · ${esc(item.ranah)}</span> ${esc(item.soal)}</legend>
         ${item.opsi
           .map(
             (o, k) => `<label class="option"><input type="radio" name="${id}" value="${k}" id="q-${id}-${k}" data-change="quiz-answer" ${q.answers[id] === k ? "checked" : ""}>
@@ -54,7 +54,7 @@
       .map((id, i) => {
         const item = qById(id);
         const d = r.detail.find((x) => x.id === id);
-        return `<div class="card" style="margin-bottom:12px"><p><strong>Soal ${i + 1}.</strong> ${esc(item.soal)}</p>
+        return `<div class="card" style="margin-bottom:12px"><p><strong>Soal ${i + 1}.</strong> <span class="chip ${item.level === "HOTS" ? "gold" : "info"}">${esc(item.level)} · ${esc(item.ranah)}</span> ${esc(item.soal)}</p>
         ${item.opsi
           .map((o, k) => {
             const cls = k === item.answer ? "correct" : d.chosen === k ? "wrong" : "";
@@ -69,12 +69,34 @@
     return `<div class="page-head"><h1>Hasil Kuis</h1></div>
       <div class="alert ${pass ? "alert-ok" : "alert-warn"}" role="status"><p class="stat">${r.score}</p>
       <p>${r.correct} dari ${r.total} benar · ${pass ? "Tuntas (≥ KKM " + D.QUIZ_KKM + ")" : "Belum tuntas (KKM " + D.QUIZ_KKM + "). Pelajari pembahasan lalu coba lagi."}</p></div>
+      ${levelTable(App.levelBreakdown(q.order, r))}
       <div class="row" style="margin-bottom:16px"><button type="button" class="btn" data-action="quiz-start">Coba lagi</button><button type="button" class="btn btn-ghost" data-action="quiz-cancel">Kembali</button></div>
       <h2>Pembahasan</h2>${items}`;
   }
 
+  /** Skor per level kognitif untuk satu percobaan. */
+  App.levelBreakdown = function (order, result) {
+    const out = {};
+    order.forEach((id) => {
+      const item = qById(id);
+      const d = result.detail.find((x) => x.id === id);
+      if (!item) return;
+      const b = (out[item.level] = out[item.level] || { benar: 0, total: 0 });
+      b.total += 1;
+      if (d && d.ok) b.benar += 1;
+    });
+    return out;
+  };
+  function levelTable(b) {
+    const rows = Object.keys(D.QUIZ_LEVELS)
+      .filter((k) => b[k])
+      .map((k) => `<tr><td>${esc(D.QUIZ_LEVELS[k])}</td><td>${b[k].benar}/${b[k].total}</td><td style="min-width:140px">${App.progressBar(b[k].benar, b[k].total, D.QUIZ_LEVELS[k])}</td></tr>`)
+      .join("");
+    return `<div class="table-wrap" style="margin-bottom:16px"><table><caption class="sr-only">Skor per level kognitif</caption><thead><tr><th>Level</th><th>Benar</th><th>Capaian</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
   App.actions["quiz-start"] = () => {
-    App.ui.quiz = { order: C.shuffle(D.QUIZ.map((q) => q.id)), answers: {} };
+    App.ui.quiz = { order: C.pickQuiz(D.QUIZ, D.QUIZ_PLAN).map((q) => q.id), answers: {} };
     App.render({ focus: true });
     window.scrollTo(0, 0);
   };
@@ -94,7 +116,7 @@
     const questions = q.order.map(qById);
     const r = C.scoreQuiz(questions, q.answers);
     q.result = r;
-    App.state.quiz.attempts.push({ at: App.now(), score: r.score, correct: r.correct, total: r.total, answers: Object.assign({}, q.answers) });
+    App.state.quiz.attempts.push({ at: App.now(), score: r.score, correct: r.correct, total: r.total, order: q.order.slice(), answers: Object.assign({}, q.answers) });
     App.save();
     App.render({ focus: true });
     window.scrollTo(0, 0);

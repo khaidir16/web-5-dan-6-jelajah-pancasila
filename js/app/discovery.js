@@ -7,7 +7,7 @@
   const VERDICT = { terbukti: ["ok", "Dugaan terbukti"], sebagian: ["warn", "Terbukti sebagian"], tidak: ["", "Dugaan tidak terbukti"] };
   App.DISC_VERDICT = VERDICT;
 
-  const findMission = (id) => D.MISSIONS.find((m) => m.id === id);
+  const findMission = (id) => App.findMission(id);
   const missionState = (id) => {
     const st = (App.state.disc[id] = App.state.disc[id] || {});
     st.opened = st.opened || [];
@@ -49,7 +49,7 @@
   // ---------- Daftar misi ----------
   App.pages.penemuan = function (id) {
     if (id) return missionPage(id);
-    const cards = D.MISSIONS.map((m) => {
+    const cards = App.missions().map((m) => {
       const done = C.countDone(App.stagesDone(App.state.disc[m.id]), TOTAL);
       return `<a class="card card-link teal" href="#/penemuan/${m.id}">
         <div class="row-between"><span class="chip info">${esc(m.fase)}</span>${done === TOTAL ? '<span class="chip ok">Tuntas</span>' : ""}</div>
@@ -76,7 +76,7 @@
       <div class="page-head"><h1>${esc(m.judul)}</h1><p class="row"><span class="chip info">${esc(m.fase)}</span><span class="chip">${esc(m.tema)}</span></p></div>
       <section class="case-reader" aria-labelledby="stim-title">
         <div class="row-between"><h2 id="stim-title" style="font-size:1.1rem;margin:0">Stimulus</h2>${App.speakBtn("stim-text")}</div>
-        <div class="stimulus"><div class="visual">${VISUALS[m.visual] || ""}</div><div id="stim-text">${m.narasi.map((p) => `<p>${esc(p)}</p>`).join("")}</div></div>
+        <div class="stimulus"><div class="visual">${VISUALS[m.visual] || `<div style="font-size:5rem" aria-hidden="true">${esc(m.ikon || "🔎")}</div>`}</div><div id="stim-text">${m.narasi.map((p) => `<p>${esc(p)}</p>`).join("")}${m.id === "rahasia-garuda" ? `<p class="small" style="margin-top:8px">📌 Gunakan lambang Garuda Pancasila yang terpasang di kelasmu sebagai bahan pengamatan (wajib ada di ruang kelas, Pasal 51 UU 24/2009). Gambar resmi dapat dilihat di <a href="${esc(D.GARUDA_REF.gambar)}" target="_blank" rel="noopener noreferrer">sumber ini ↗</a>. Ilustrasi di samping hanya penanda, bukan lambang negara.</p>` : ""}</div></div>
       </section>
       <details style="margin-top:12px"><summary>Pertanyaan pemantik</summary><ul>${m.pemantik.map((q) => `<li>${esc(q)}</li>`).join("")}</ul></details>
       ${App.stepper(D.DISC_SYNTAX, access, cur, "disc-stage", id)}
@@ -118,7 +118,7 @@
         opened.has(c.id)
           ? `<div class="clue open"><div class="clue-title"><span class="clue-ikon" aria-hidden="true">${esc(c.ikon)}</span>${esc(c.judul)}</div><p class="small" style="margin:0">${esc(c.isi)}</p></div>`
           : `<div class="clue"><div class="clue-title"><span class="clue-ikon" aria-hidden="true">❔</span>${esc(c.judul)}</div>
-            <button type="button" class="btn btn-secondary btn-sm" data-action="clue-open" data-id="${m.id}" data-clue="${c.id}" id="clue-${c.id}">Buka petunjuk</button></div>`
+            <button type="button" class="btn btn-secondary btn-sm" data-action="clue-open" data-id="${esc(m.id)}" data-clue="${esc(c.id)}" id="clue-${esc(c.id)}">Buka petunjuk</button></div>`
       )
       .join("");
     const all = opened.size >= m.clues.length;
@@ -168,7 +168,7 @@
     const k = fk(m.id, 6);
     const x = st.s6 || {};
     const cek = new Set(x.konsep || []);
-    const inv = D.INVESTIGATIONS.find((i) => i.id === m.inquiry);
+    const inv = App.findInv(m.inquiry);
     const done = st.s6
       ? `<div class="alert alert-ok" style="margin-top:14px"><p><strong>Misi tuntas!</strong> Bandingkan kesimpulanmu dengan rumusan konsep berikut.</p>
           <div class="locked-answer">${esc(m.kesimpulanModel)}</div>
@@ -180,7 +180,7 @@
       <fieldset><legend>Periksa: apakah kesimpulanmu memuat hal berikut?</legend>${m.konsep
         .map((c, i) => `<label class="check"><input type="checkbox" name="konsep" value="${i}" ${cek.has(i) ? "checked" : ""}><span>${esc(c)}</span></label>`)
         .join("")}</fieldset>
-      <button class="btn" type="submit">${st.s6 ? "Perbarui kesimpulan" : "Simpan kesimpulan"}</button></form>${done}`;
+      <button class="btn" type="submit">${st.s6 ? "Perbarui kesimpulan" : "Simpan kesimpulan"}</button></form>${done}${st.s6 ? App.cekBlock("disc", m, st) : ""}`;
   }
 
   // ---------- Handler ----------

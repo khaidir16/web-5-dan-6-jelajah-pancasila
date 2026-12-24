@@ -10,7 +10,7 @@
   const verdictChip = (map, v) => (map[v] ? `<span class="chip ${map[v][0]}">${map[v][1]}</span>` : "");
 
   App.viewDisc = function (s) {
-    const parts = D.MISSIONS.filter((m) => s.disc[m.id] && (s.disc[m.id].s1 || s.disc[m.id].s2)).map((m) => {
+    const parts = App.missions(s).filter((m) => s.disc[m.id] && (s.disc[m.id].s1 || s.disc[m.id].s2)).map((m) => {
       const st = s.disc[m.id];
       const n = C.countDone(App.stagesDone(st), 6);
       const optLabel = (v) => (m.matching.options.find((o) => o.value === String(v)) || { label: v || "-" }).label;
@@ -22,13 +22,14 @@
           <ul class="small">${m.matching.items.map((it) => `<li>${esc(it.teks)} → ${esc(optLabel(st.s4.answers[it.id]))}</li>`).join("")}</ul>${block("Pola yang ditemukan", st.s4.pola)}` : ""}
         ${st.s5 ? `<h4>5. Pembuktian</h4><p>${verdictChip(App.DISC_VERDICT, st.s5.verdict)}</p><p class="small muted">Revisi dibandingkan dugaan awal:</p>${App.renderDiff(st.s2.dugaan, st.s5.revisi)}${block("Bukti", st.s5.bukti)}` : ""}
         ${st.s6 ? `<h4>6. Generalisasi</h4>${block("Kesimpulan", st.s6.kesimpulan)}<p class="small">Cek konsep: ${(st.s6.konsep || []).length}/${m.konsep.length}</p>` : ""}
+        ${st.cek ? `<p class="small"><strong>Cek pemahaman:</strong> ${esc(st.cek.correct)}/${esc(st.cek.total)} (${esc(st.cek.tries)} percobaan)</p>` : ""}
       </details>`;
     });
     return parts.join("") || `<p class="muted">Belum ada misi penemuan yang dikerjakan.</p>`;
   };
 
   App.viewInq = function (s) {
-    const parts = D.INVESTIGATIONS.filter((inv) => {
+    const parts = App.investigations(s).filter((inv) => {
       const st = s.inq[inv.id];
       return st && (st.s1 || (st.data && st.data.length));
     }).map((inv) => {
@@ -40,10 +41,11 @@
         ${st.s2 ? `<h4>2. Rumusan masalah</h4><p class="small">Percobaan memilih: ${st.rumusanTries.length}${opt ? " · Pilihan tepat: " + esc(opt.teks) : ""}</p>${block("Rumusan kelompok", st.s2.rumusan)}` : ""}
         ${st.s3 ? `<h4>3. Hipotesis (terkunci)</h4>${block("Hipotesis", st.s3.hipotesis)}` : ""}
         ${st.data.length ? `<h4>4. Data (${st.data.length})</h4><div class="table-wrap"><table><thead><tr><th>Sumber</th><th>Temuan</th><th>Jenis</th></tr></thead><tbody>${st.data
-          .map((d) => `<tr><td>${esc(d.sumber)}${d.ket ? " — " + esc(d.ket) : ""}</td><td class="pre">${esc(d.temuan)}</td><td>${esc(d.jenis)}</td></tr>`)
+          .map((d) => `<tr><td>${esc(d.sumber)}${d.ket ? " — " + esc(d.ket) : ""}</td><td class="pre">${esc(d.temuan)}${d.foto ? `<br>${App.photoTag(d.foto, "Foto bukti: " + d.temuan)}` : d.fotoAda ? '<br><span class="small muted">📷 Ada foto (tidak disimpan di perangkat dosen; impor ulang berkas untuk melihatnya)</span>' : ""}</td><td>${esc(d.jenis)}</td></tr>`)
           .join("")}</tbody></table></div>` : ""}
-        ${st.s5 ? `<h4>5. Uji hipotesis</h4><p>${verdictChip(App.INQ_VERDICT, st.s5.verdict)} <span class="small muted">· klasifikasi tepat dalam ${st.tries5 || 1} percobaan</span></p>${block("Bukti", st.s5.bukti)}` : ""}
+        ${st.s5 ? `<h4>5. Uji hipotesis</h4><p>${verdictChip(App.INQ_VERDICT, st.s5.verdict)} <span class="small muted">· klasifikasi tepat dalam ${esc(st.tries5 || 1)} percobaan</span></p>${block("Bukti", st.s5.bukti)}` : ""}
         ${st.s6 ? `<h4>6. Kesimpulan</h4><p class="small muted">Kesimpulan dibandingkan hipotesis:</p>${App.renderDiff(st.s3.hipotesis, st.s6.kesimpulan)}${block("Rencana aksi", st.s6.aksi)}<p>${App.silaChips(st.s6.sila)}</p>` : ""}
+        ${st.cek ? `<p class="small"><strong>Cek pemahaman:</strong> ${esc(st.cek.correct)}/${esc(st.cek.total)} (${esc(st.cek.tries)} percobaan)</p>` : ""}
       </details>`;
     });
     return parts.join("") || `<p class="muted">Belum ada penyelidikan yang dikerjakan.</p>`;
@@ -53,7 +55,7 @@
     const a = s.quiz.attempts || [];
     if (!a.length) return `<p class="muted">Belum ada percobaan kuis.</p>`;
     return `<div class="table-wrap"><table><thead><tr><th>#</th><th>Waktu</th><th>Benar</th><th>Nilai</th></tr></thead><tbody>${a
-      .map((x, i) => `<tr><td>${i + 1}</td><td>${C.formatDate(x.at)}</td><td>${x.correct}/${x.total}</td><td>${x.score}</td></tr>`)
+      .map((x, i) => `<tr><td>${i + 1}</td><td>${C.formatDate(x.at)}</td><td>${esc(x.correct)}/${esc(x.total)}</td><td>${esc(x.score)}</td></tr>`)
       .join("")}</tbody></table></div>`;
   };
 
@@ -72,9 +74,9 @@
     const fb = s.feedback;
     const fbHtml = fb
       ? `<section class="card accent"><h2>Umpan balik dosen</h2><p class="small muted">Diterima ${C.formatDate(fb.at)}</p>
-        <div class="grid grid-3"><div><p class="muted small">Nilai Discovery</p><p class="stat">${fb.disc && fb.disc.score !== null ? fb.disc.score : "–"}</p></div>
-        <div><p class="muted small">Nilai Inquiry</p><p class="stat">${fb.inq && fb.inq.score !== null ? fb.inq.score : "–"}</p></div>
-        <div><p class="muted small">Nilai akhir</p><p class="stat">${fb.nilaiAkhir !== null && fb.nilaiAkhir !== undefined ? fb.nilaiAkhir + " (" + esc(fb.huruf) + ")" : "–"}</p></div></div>
+        <div class="grid grid-3"><div><p class="muted small">Nilai Discovery</p><p class="stat">${fb.disc && fb.disc.score !== null ? esc(fb.disc.score) : "–"}</p></div>
+        <div><p class="muted small">Nilai Inquiry</p><p class="stat">${fb.inq && fb.inq.score !== null ? esc(fb.inq.score) : "–"}</p></div>
+        <div><p class="muted small">Nilai akhir</p><p class="stat">${fb.nilaiAkhir !== null && fb.nilaiAkhir !== undefined ? esc(fb.nilaiAkhir) + " (" + esc(fb.huruf) + ")" : "–"}</p></div></div>
         ${fb.catatan ? block("Catatan dosen", fb.catatan) : ""}</section>`
       : "";
     return `<div class="page-head"><h1>Portofolio</h1><p>Ringkasan seluruh kegiatan. Ekspor berkas portofolio (.json) untuk dikirim ke dosen, lalu impor berkas umpan balik dari dosen.</p></div>
@@ -116,7 +118,7 @@
     const data = JSON.parse(JSON.stringify(s));
     delete data.drafts;
     delete data.settings;
-    const out = { app: C.APP_ID, type: "portfolio", version: C.SCHEMA_VERSION, exportedAt: App.now(), data };
+    const out = C.seal({ app: C.APP_ID, type: "portfolio", version: C.SCHEMA_VERSION, exportedAt: App.now(), data });
     App.download(`portofolio-${App.slug(s.profile.nim)}-${App.slug(s.profile.nama)}.json`, JSON.stringify(out, null, 2), "application/json");
     App.toast("Portofolio diekspor. Kirim berkas ini ke dosen.");
   };
@@ -138,9 +140,11 @@
     if (!obj) return;
     const v = C.validateFeedback(obj, App.state.profile.nim);
     if (!v.ok) return App.toast(v.reason, true);
+    const sealStatus = C.checkSeal(obj);
+    if (sealStatus === "berubah") return App.toast("Berkas umpan balik tidak utuh (telah diubah setelah diekspor dosen). Minta berkas asli dari dosen.", true);
     App.state.feedback = obj;
     App.save();
-    App.toast("Umpan balik dosen diterima.");
+    App.toast(sealStatus === "tanpa" ? "Umpan balik diterima (berkas versi lama tanpa segel)." : "Umpan balik dosen diterima.");
     App.render();
   };
 
@@ -150,11 +154,14 @@
     const v = C.validatePortfolio(obj);
     if (!v.ok) return App.toast(v.reason, true);
     if (!window.confirm(`Pulihkan portofolio milik ${obj.data.profile.nama || obj.data.profile.nim}? Data di perangkat ini akan diganti.`)) return;
+    const sealStatus = C.checkSeal(obj);
     const settings = App.state.settings;
     App.state = App.mergeState(obj.data);
     App.state.settings = settings;
+    // Jejak ini ikut terekspor sehingga dosen tahu portofolio pernah dipulihkan dari berkas yang diubah.
+    if (sealStatus === "berubah") App.state.integritas = { status: sealStatus, at: App.now() };
     App.save();
-    App.toast("Portofolio dipulihkan.");
+    App.toast(sealStatus === "berubah" ? "Portofolio dipulihkan, tetapi berkasnya telah diubah. Catatan ini akan terlihat oleh dosen." : "Portofolio dipulihkan.", sealStatus === "berubah");
     App.render();
   };
 

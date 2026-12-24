@@ -36,12 +36,16 @@
     const p = App.state.profile;
     const cards = [
       ["#/materi", "📘 Materi", "Konsep, sintaks, dan alur integrasi Discovery–Inquiry beserta lambang negara."],
-      ["#/penemuan", "🔎 Misi Penemuan", `${D.MISSIONS.length} misi Discovery: simbol sila dan lambang Garuda Pancasila.`],
-      ["#/penyelidikan", "🧪 Penyelidikan", `${D.INVESTIGATIONS.length} penyelidikan Inquiry: hak dan kewajiban di rumah, sekolah, masyarakat.`],
+      ["#/penemuan", "🔎 Misi Penemuan", `${App.missions().length} misi Discovery: simbol sila dan lambang Garuda Pancasila.`],
+      ["#/penyelidikan", "🧪 Penyelidikan", `${App.investigations().length} penyelidikan Inquiry: hak dan kewajiban di rumah, sekolah, masyarakat.`],
       ["#/kuis", "📝 Kuis Evaluasi", `${D.QUIZ.length} soal dengan pembahasan, KKM ${D.QUIZ_KKM}.`],
       ["#/refleksi", "💭 Refleksi & Sikap", "Refleksi terstruktur, penilaian diri, dan antarteman."],
       ["#/lkpd", "🖨️ LKPD", "Cetak atau unduh LKPD Discovery dan Inquiry untuk siswa SD."],
+      ["#/modul", "📄 Modul Ajar", "Susun modul ajar Kurikulum Merdeka dari misi dan penyelidikan, siap cetak atau Word."],
+      ["#/kelas", "📽️ Mode Kelas", "Tampilan proyektor: tahap per layar, petunjuk bertahap, timer, pengacak kelompok."],
+      ["#/konten", "✏️ Editor Konten", "Buat misi dan penyelidikan sendiri, bagikan sebagai paket konten."],
       ["#/portofolio", "📂 Portofolio", "Ringkasan progres, ekspor untuk dosen, impor umpan balik."],
+      ["#/portal", "🧭 Portal 10 Model", "Daftar 10 model pembelajaran, tautan website, dan rekomendasi model."],
       ["#/dosen", "🎓 Mode Dosen", "Impor portofolio mahasiswa, nilai dengan rubrik, ekspor rekap."],
     ]
       .map(([href, t, d]) => `<a class="card card-link" href="${href}"><h3>${t}</h3><p class="muted small">${esc(d)}</p></a>`)
@@ -144,7 +148,9 @@
         <div class="grid grid-5">${D.SILA.map((s) => `<div class="card sila-card"><div class="ikon" aria-hidden="true">${s.ikon}</div><h3>Sila ${s.n}</h3><p class="small">${esc(s.nama)}</p><span class="chip gold">${esc(s.simbol)}</span></div>`).join("")}</div>
         <h3 style="margin-top:20px">Bagian lambang negara Garuda Pancasila</h3>
         <div class="table-wrap"><table><thead><tr><th>Bagian</th><th>Makna</th></tr></thead><tbody>${D.LAMBANG.map((l) => `<tr><td>${esc(l.bagian)}</td><td>${esc(l.makna)}</td></tr>`).join("")}</tbody></table></div>
-        <p class="small muted">Rujukan: UU No. 24 Tahun 2009 tentang Bendera, Bahasa, dan Lambang Negara, serta Lagu Kebangsaan.</p>
+        <p class="small muted">Rujukan: <a href="${esc(D.GARUDA_REF.uu)}" target="_blank" rel="noopener noreferrer">UU No. 24 Tahun 2009 ↗</a> tentang Bendera, Bahasa, dan Lambang Negara, serta Lagu Kebangsaan.
+        Lihat gambar resmi lambang negara di <a href="${esc(D.GARUDA_REF.gambar)}" target="_blank" rel="noopener noreferrer">sumber ini ↗</a>.</p>
+        <p class="alert alert-info small">Website ini tidak menampilkan gambar lambang negara karena UU 24/2009 membatasi penggunaannya (Pasal 52 dan Pasal 57). Untuk pembelajaran, gunakan lambang Garuda Pancasila yang wajib terpasang di ruang kelas (Pasal 51), dan jangan mencoret atau menempelinya.</p>
         <h3 style="margin-top:20px">Hak dan kewajiban</h3>
         <p><strong>Hak</strong> adalah sesuatu yang patut kita terima. <strong>Kewajiban</strong> adalah sesuatu yang harus kita lakukan. Keduanya harus dijalankan
         <strong>seimbang</strong>—mendahulukan kewajiban sebelum menuntut hak—sebagai wujud sila ke-5.</p>
@@ -189,6 +195,10 @@
           <div class="field" style="margin-top:10px"><label for="set-tts">Kecepatan suara bacakan</label><select id="set-tts" data-change="setting" data-key="ttsRate">
             ${opt(0.8, s.ttsRate, "Lambat")}${opt(0.95, s.ttsRate, "Normal")}${opt(1.15, s.ttsRate, "Cepat")}</select>
             <span class="hint">Fitur bacakan memakai suara bawaan browser; tidak ada teks yang dikirim ke server.</span></div>
+          <h3>Pakai tanpa internet</h3>
+          <p class="small">Setelah dibuka sekali lewat internet, JELAJAH tetap bisa dipakai tanpa sinyal dan dapat dipasang seperti aplikasi di HP/laptop.</p>
+          <p><button type="button" class="btn btn-secondary" id="install-app" data-action="install-app" ${App.installPrompt ? "" : "hidden"}>📲 Pasang aplikasi</button>
+          <span class="small muted">${"serviceWorker" in navigator && /^https?:$/.test(location.protocol) ? (navigator.serviceWorker.controller ? "Mode offline aktif." : "Mode offline aktif setelah halaman dimuat ulang.") : "Mode offline memerlukan akses lewat http/https."}</span></p>
           <h3>Penyimpanan</h3>
           <p class="small">Data tersimpan di browser ini (± ${kb} KB). Data akan hilang jika riwayat/situs dihapus—cadangkan lewat <a href="#/portofolio">Portofolio</a>.</p>
         </section>

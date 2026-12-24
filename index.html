@@ -7,6 +7,8 @@
     <meta name="description" content="Laboratorium pembelajaran Discovery dan Inquiry Learning terpadu Pendidikan Pancasila SD untuk mahasiswa dan dosen." />
     <meta name="theme-color" content="#0f6b5c" />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="assets/icon-192.png" />
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
@@ -26,7 +28,16 @@
           <a href="#/kuis" data-nav="kuis">Kuis</a>
           <a href="#/refleksi" data-nav="refleksi">Refleksi &amp; Sikap</a>
           <a href="#/lkpd" data-nav="lkpd">LKPD</a>
+          <div class="nav-group">
+            <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-guru" data-action="toggle-menu" data-group="modul kelas konten">Alat Guru ▾</button>
+            <div id="nav-guru" class="nav-menu" hidden>
+              <a href="#/modul" data-nav="modul">Modul Ajar</a>
+              <a href="#/kelas" data-nav="kelas">Mode Kelas</a>
+              <a href="#/konten" data-nav="konten">Editor Konten</a>
+            </div>
+          </div>
           <a href="#/portofolio" data-nav="portofolio">Portofolio</a>
+          <a href="#/portal" data-nav="portal">Portal</a>
           <a href="#/dosen" data-nav="dosen" class="nav-dosen">Dosen</a>
           <a href="#/pengaturan" data-nav="pengaturan" aria-label="Pengaturan">⚙</a>
         </nav>
@@ -39,7 +50,7 @@
 
     <footer class="site-footer">
       <p>JELAJAH — Jelajah Penemuan &amp; Penyelidikan Pendidikan Pancasila (Discovery–Inquiry Learning).</p>
-      <p class="muted">Data tersimpan di browser perangkat ini (localStorage). Gunakan menu Portofolio untuk mencadangkan.</p>
+      <p class="muted">Data tersimpan di browser perangkat ini (localStorage). Gunakan menu Portofolio untuk mencadangkan. · <a href="#/portal">Portal 10 model pembelajaran</a></p>
     </footer>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -53,6 +64,10 @@
     <script src="js/app/inquiry.js"></script>
     <script src="js/app/evaluasi.js"></script>
     <script src="js/app/lkpd.js"></script>
+    <script src="js/app/modul.js"></script>
+    <script src="js/app/kelas.js"></script>
+    <script src="js/app/portal.js"></script>
+    <script src="js/app/konten.js"></script>
     <script src="js/app/portofolio.js"></script>
     <script src="js/app/dosen.js"></script>
     <script src="js/app/main.js"></script>

@@ -9,7 +9,7 @@
   const MIN_DATA = 3;
   App.INQ_VERDICT = VERDICT;
 
-  const findInv = (id) => D.INVESTIGATIONS.find((i) => i.id === id);
+  const findInv = (id) => App.findInv(id);
   const invState = (id) => {
     const st = (App.state.inq[id] = App.state.inq[id] || {});
     st.data = st.data || [];
@@ -18,11 +18,12 @@
   };
   const fk = (id, n) => `inq:${id}:${n}`;
   const str = App.str;
+  const photoCount = (st) => (st.data || []).filter((d) => d.foto).length;
   const typeLabel = (v) => (D.DATA_TYPES.find((t) => t.value === v) || { label: v }).label;
 
   App.pages.penyelidikan = function (id) {
     if (id) return invPage(id);
-    const cards = D.INVESTIGATIONS.map((inv) => {
+    const cards = App.investigations().map((inv) => {
       const done = C.countDone(App.stagesDone(App.state.inq[inv.id]), TOTAL);
       return `<a class="card card-link accent" href="#/penyelidikan/${inv.id}">
         <div class="row-between"><span class="chip info">Lingkungan ${esc(inv.lingkungan)}</span>${done === TOTAL ? '<span class="chip ok">Tuntas</span>' : ""}</div>
@@ -80,8 +81,8 @@
         if (st.s2 && o.kategori === "baik") cls = "correct";
         else if (tried.has(o.id) && o.kategori !== "baik") cls = "wrong";
         const fb = tried.has(o.id) || st.s2 ? `<div class="small" style="margin-top:6px"><span class="chip ${KAT[o.kategori][0]}">${KAT[o.kategori][1]}</span> ${esc(o.umpanBalik)}</div>` : "";
-        return `<label class="option ${cls}"><input type="radio" name="pilihan" value="${o.id}" ${(x.pilihan || last) === o.id ? "checked" : ""} required>
-          <span><strong>${o.id.toUpperCase()}.</strong> ${esc(o.teks)}${fb}</span></label>`;
+        return `<label class="option ${cls}"><input type="radio" name="pilihan" value="${esc(o.id)}" ${(x.pilihan || last) === o.id ? "checked" : ""} required>
+          <span><strong>${esc(String(o.id).toUpperCase())}.</strong> ${esc(o.teks)}${fb}</span></label>`;
       })
       .join("");
     const status = st.s2
@@ -117,8 +118,8 @@
     const rows = st.data.length
       ? `<div class="table-wrap"><table><thead><tr><th>Sumber</th><th>Temuan</th><th>Jenis</th><th><span class="sr-only">Aksi</span></th></tr></thead><tbody>${st.data
           .map(
-            (d) => `<tr><td>${esc(d.sumber)}${d.ket ? `<br><span class="small muted">${esc(d.ket)}</span>` : ""}</td><td class="pre">${esc(d.temuan)}</td><td><span class="chip">${esc(typeLabel(d.jenis))}</span></td>
-            <td><button type="button" class="btn btn-danger btn-sm" data-action="inq-data-del" data-id="${inv.id}" data-did="${d.id}" aria-label="Hapus data ${esc(d.temuan.slice(0, 20))}">✕</button></td></tr>`
+            (d) => `<tr><td>${esc(d.sumber)}${d.ket ? `<br><span class="small muted">${esc(d.ket)}</span>` : ""}</td><td class="pre">${esc(d.temuan)}${d.foto ? `<br>${App.photoTag(d.foto, "Foto bukti: " + d.temuan)}` : ""}</td><td><span class="chip">${esc(typeLabel(d.jenis))}</span></td>
+            <td><button type="button" class="btn btn-danger btn-sm" data-action="inq-data-del" data-id="${esc(inv.id)}" data-did="${esc(d.id)}" aria-label="Hapus data ${esc(String(d.temuan).slice(0, 20))}">✕</button></td></tr>`
           )
           .join("")}</tbody></table></div>`
       : `<p class="muted">Belum ada data.</p>`;
@@ -131,6 +132,8 @@
           ${App.input("ket", "Keterangan sumber (opsional)", App.val(k, "ket"), { placeholder: "mis. Ibu, buku catatan peminjaman" })}
         </div>
         ${App.textarea("temuan", "Temuan", App.val(k, "temuan"), { required: true, rows: 2 })}
+        <div class="field"><label for="dt-foto">Foto bukti (opsional)</label><span class="hint" id="dt-foto-h">Foto dikecilkan otomatis dan disimpan di perangkat ini. Maksimal ${App.PHOTO_LIMIT} foto per penyelidikan (${photoCount(st)} terpakai). Minta izin sebelum memotret orang.</span>
+          <input id="dt-foto" type="file" name="foto" accept="image/*" aria-describedby="dt-foto-h" ${photoCount(st) >= App.PHOTO_LIMIT ? "disabled" : ""}></div>
         <div class="field"><label for="dt-jenis">Temuan ini menunjukkan</label><select id="dt-jenis" name="jenis" required>${D.DATA_TYPES.map((t) => `<option value="${t.value}">${esc(t.label)}</option>`).join("")}</select></div>
         <button class="btn btn-secondary" type="submit">Tambah data</button></form>
       <h3 style="margin-top:18px">Tabel data (${st.data.length})</h3>${rows}
@@ -175,7 +178,7 @@
       <h3>Perubahan dari hipotesis</h3><div id="diff-preview">${App.renderDiff(hip, kesimpulan)}</div>
       ${App.textarea("aksi", "Rencana aksi: kewajiban apa yang akan kamu laksanakan?", App.val(k, "aksi", x.aksi), { required: true, rows: 3, placeholder: inv.aksi })}
       ${App.silaChecks("sila", x.sila || [], "Nilai Pancasila yang tercermin dari temuanmu")}
-      <button class="btn" type="submit">${st.s6 ? "Perbarui kesimpulan" : "Simpan kesimpulan"}</button></form>${done}`;
+      <button class="btn" type="submit">${st.s6 ? "Perbarui kesimpulan" : "Simpan kesimpulan"}</button></form>${done}${st.s6 ? App.cekBlock("inq", inv, st) : ""}`;
   }
 
   // ---------- Handler ----------
@@ -236,17 +239,28 @@
     goStage(id, 4);
   };
 
-  App.forms.inqData = function (form, fd) {
+  App.forms.inqData = async function (form, fd) {
     const sumber = str(fd, "sumber");
     const temuan = str(fd, "temuan");
     const jenis = str(fd, "jenis");
     if (!D.DATA_SOURCES.includes(sumber) || !D.DATA_TYPES.some((t) => t.value === jenis)) return App.toast("Pilih jenis sumber dan jenis temuan.", true);
     if (C.wordCount(temuan) < 3) return App.toast("Temuan minimal 3 kata.", true);
     const st = invState(form.dataset.id);
-    st.data.push({ id: C.uid("d"), sumber, ket: str(fd, "ket"), temuan, jenis, at: App.now() });
+    const file = fd.get("foto");
+    let foto = null;
+    if (file && file.size) {
+      if (photoCount(st) >= App.PHOTO_LIMIT) return App.toast(`Batas ${App.PHOTO_LIMIT} foto per penyelidikan sudah tercapai.`, true);
+      try {
+        foto = await App.compressImage(file);
+      } catch (err) {
+        return App.toast(err.message, true);
+      }
+    }
+    st.data.push(Object.assign({ id: C.uid("d"), sumber, ket: str(fd, "ket"), temuan, jenis, at: App.now() }, foto ? { foto } : {}));
     App.clearDraft(form.dataset.form);
     App.save();
-    App.toast("Data ditambahkan.");
+    if (App.storageBytes() > App.STORAGE_WARN) App.toast("Data ditambahkan. Penyimpanan browser hampir penuh: ekspor portofolio sebagai cadangan.", true);
+    else App.toast(foto ? "Data dan foto ditambahkan." : "Data ditambahkan.");
     App.render({ focusSel: "#dt-sumber" });
   };
 

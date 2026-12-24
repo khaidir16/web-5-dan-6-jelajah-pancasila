@@ -6,6 +6,8 @@
   const esc = C.esc;
   const KEY = "jelajah.v1";
   const DOSEN_KEY = "jelajah.dosen.v1";
+  // Nilai disimpan terpisah agar tetap tersimpan walau data portofolio mahasiswa memenuhi penyimpanan.
+  const GRADES_KEY = "jelajah.dosen.nilai.v1";
 
   const App = (window.App = {
     C,
@@ -34,6 +36,7 @@
       settings: { scale: 1, contrast: false, motion: false, ttsRate: 0.95 },
       disc: {},
       inq: {},
+      konten: { missions: [], investigations: [] },
       quiz: { attempts: [] },
       refleksi: { answers: {}, savedAt: null },
       sikap: { self: {}, savedAt: null, peers: [] },
@@ -50,6 +53,18 @@
       out[k] = Object.assign(fresh[k], (incoming && incoming[k]) || {});
     }
     for (const k of ["disc", "inq", "drafts"]) if (!out[k] || typeof out[k] !== "object") out[k] = {};
+    if (!out.konten || typeof out.konten !== "object") out.konten = {};
+    for (const k of ["missions", "investigations"]) if (!Array.isArray(out.konten[k])) out.konten[k] = [];
+    // Konten kustom dari berkas luar hanya diterima bila strukturnya valid; soal cek bawaan tidak berlaku untuk konten kustom.
+    const valid = (fn) => (x) => {
+      try {
+        return fn(x).ok;
+      } catch {
+        return false;
+      }
+    };
+    out.konten.missions = out.konten.missions.filter(valid(C.validateCustomMission)).map((m) => Object.assign({}, m, { cek: undefined }));
+    out.konten.investigations = out.konten.investigations.filter(valid(C.validateCustomInvestigation)).map((i) => Object.assign({}, i, { cek: undefined }));
     if (!Array.isArray(out.quiz.attempts)) out.quiz.attempts = [];
     if (!Array.isArray(out.sikap.peers)) out.sikap.peers = [];
     return out;
@@ -77,13 +92,18 @@
   App.defaultState = defaultState;
   App.mergeState = (incoming) => merge(defaultState(), incoming);
   App.state = merge(defaultState(), readJSON(KEY));
-  App.dosen = Object.assign({ students: {}, grades: {} }, readJSON(DOSEN_KEY) || {});
+  const dosenRaw = readJSON(DOSEN_KEY) || {};
+  App.dosen = { students: dosenRaw.students || {}, grades: readJSON(GRADES_KEY) || dosenRaw.grades || {} };
+  App.dosenFull = {};
 
   App.save = function () {
     App.state.updatedAt = new Date().toISOString();
     return writeJSON(KEY, App.state);
   };
-  App.saveDosen = () => writeJSON(DOSEN_KEY, App.dosen);
+  App.saveDosen = () => {
+    const graded = writeJSON(GRADES_KEY, App.dosen.grades);
+    return writeJSON(DOSEN_KEY, { students: App.dosen.students }) && graded;
+  };
   App.resetState = function () {
     const settings = App.state.settings;
     App.state = defaultState();
@@ -92,7 +112,7 @@
   };
   App.storageBytes = function () {
     let total = 0;
-    for (const k of [KEY, DOSEN_KEY]) total += (localStorage.getItem(k) || "").length;
+    for (const k of [KEY, DOSEN_KEY, GRADES_KEY]) total += (localStorage.getItem(k) || "").length;
     return total;
   };
 
@@ -255,6 +275,12 @@
     resetSpeakBtn();
   };
 
+  // ---------- Konten bawaan + konten kustom milik state tertentu ----------
+  App.missions = (s) => D.MISSIONS.concat(((s || App.state).konten || {}).missions || []);
+  App.investigations = (s) => D.INVESTIGATIONS.concat(((s || App.state).konten || {}).investigations || []);
+  App.findMission = (id, s) => App.missions(s).find((m) => m.id === id);
+  App.findInv = (id, s) => App.investigations(s).find((i) => i.id === id);
+
   // ---------- Ringkasan progres (dipakai mahasiswa & dosen) ----------
   App.stagesDone = (x) => {
     const m = {};
@@ -272,8 +298,8 @@
       }
       return { done, total: list.length * 6, complete };
     };
-    const disc = count(D.MISSIONS, s.disc || {});
-    const inq = count(D.INVESTIGATIONS, s.inq || {});
+    const disc = count(App.missions(s), s.disc || {});
+    const inq = count(App.investigations(s), s.inq || {});
     const scores = (s.quiz.attempts || []).map((a) => a.score);
     const quizBest = scores.length ? Math.max(...scores) : null;
     const refFilled = D.REFLECTION.filter((r) => String((s.refleksi.answers || {})[r.id] || "").trim()).length;
@@ -291,6 +317,80 @@
       attitude: att,
       peers: (s.sikap.peers || []).length,
     };
+  };
+
+  // ---------- Foto lampiran (dikompres di browser) ----------
+  App.PHOTO_MAX = 640;
+  App.PHOTO_LIMIT = 6;
+  App.STORAGE_WARN = 4 * 1024 * 1024;
+  App.isPhoto = (src) => typeof src === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src);
+  App.compressImage = function (file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error("Berkas bukan gambar."));
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const size = C.fitWithin(img.naturalWidth, img.naturalHeight, App.PHOTO_MAX);
+        const canvas = document.createElement("canvas");
+        canvas.width = size.w;
+        canvas.height = size.h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, size.w, size.h);
+        ctx.drawImage(img, 0, 0, size.w, size.h);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL("image/jpeg", 0.6));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Gambar tidak dapat dibaca."));
+      };
+      img.src = url;
+    });
+  };
+  App.photoTag = (src, alt) => (App.isPhoto(src) ? `<img class="thumb" src="${src}" alt="${esc(alt)}" loading="lazy">` : "");
+
+  // ---------- Cek pemahaman singkat di akhir misi/penyelidikan ----------
+  const LETTERS = ["A", "B", "C", "D", "E"];
+  App.cekBlock = function (kind, item, st) {
+    if (!item || !Array.isArray(item.cek) || !item.cek.length) return "";
+    const res = st && st.cek;
+    const detail = res ? C.scoreQuiz(item.cek, res.answers).detail : [];
+    const qs = item.cek
+      .map((q, i) => {
+        const d = detail.find((x) => x.id === q.id);
+        return `<fieldset style="margin-bottom:10px"><legend><strong>${i + 1}.</strong> ${esc(q.soal)}</legend>${q.opsi
+          .map((o, k) => {
+            const cls = res ? (k === q.answer ? "correct" : d && d.chosen === k ? "wrong" : "") : "";
+            return `<label class="option ${cls}"><input type="radio" name="${q.id}" value="${k}" id="cek-${q.id}-${k}" ${res && Number(res.answers[q.id]) === k ? "checked" : ""}><span><strong>${LETTERS[k]}.</strong> ${esc(o)}</span></label>`;
+          })
+          .join("")}</fieldset>`;
+      })
+      .join("");
+    const summary = res
+      ? `<p class="alert ${res.score >= 66 ? "alert-ok" : "alert-warn"}" role="status">Skor cek pemahaman: <strong>${res.correct}/${res.total}</strong> (percobaan ke-${res.tries}). ${res.score >= 66 ? "Bagus!" : "Baca lagi kesimpulan di atas, lalu coba lagi."}</p>`
+      : "";
+    return `<section class="card" style="margin-top:16px" aria-labelledby="cek-title"><h3 id="cek-title">Cek pemahaman</h3>
+      <p class="small muted">Tiga soal singkat untuk memastikan konsep sudah dipahami.</p>${summary}
+      <form data-handler="cek" data-kind="${kind}" data-id="${esc(item.id)}">${qs}<button class="btn btn-secondary" type="submit">${res ? "Kirim ulang" : "Periksa jawaban"}</button></form></section>`;
+  };
+  App.forms.cek = function (form, fd) {
+    const kind = form.dataset.kind;
+    const id = form.dataset.id;
+    const item = kind === "disc" ? App.findMission(id) : App.findInv(id);
+    if (!item) return;
+    const answers = {};
+    for (const q of item.cek) {
+      const v = fd.get(q.id);
+      if (v === null) return App.toast("Jawab semua soal cek pemahaman.", true);
+      answers[q.id] = Number(v);
+    }
+    const r = C.scoreQuiz(item.cek, answers);
+    const st = (App.state[kind][id] = App.state[kind][id] || {});
+    st.cek = { answers, correct: r.correct, total: r.total, score: r.score, tries: ((st.cek && st.cek.tries) || 0) + 1, at: App.now() };
+    App.save();
+    App.toast(`Cek pemahaman: ${r.correct}/${r.total} benar.`);
+    App.render({ focusSel: "#cek-title" });
   };
 
   // Kait pratinjau langsung saat mengetik, dipilih menurut handler form.
@@ -318,10 +418,10 @@
       .map((it) => {
         const d = lastResult && lastResult.detail.find((x) => x.id === it.id);
         const cls = d ? (d.ok ? "correct" : "wrong") : "";
-        const id = `${prefix}-${it.id}`;
+        const id = esc(`${prefix}-${it.id}`);
         const cur = saved ? saved[it.id] : undefined;
         return `<div class="match-row ${cls}"><label class="item" for="${id}">${esc(it.teks)}</label>
-          <div><select id="${id}" name="${it.id}" required ${locked ? "disabled" : ""}><option value="">Pilih…</option>${options
+          <div><select id="${id}" name="${esc(it.id)}" required ${locked ? "disabled" : ""}><option value="">Pilih…</option>${options
             .map((o) => `<option value="${esc(o.value)}" ${String(cur) === String(o.value) ? "selected" : ""}>${esc(o.label)}</option>`)
             .join("")}</select>${d ? `<span class="small">${d.ok ? "✓ Benar" : "✗ Belum tepat"}</span>` : ""}${locked && it.alasan ? `<div class="small muted">${esc(it.alasan)}</div>` : ""}</div></div>`;
       })

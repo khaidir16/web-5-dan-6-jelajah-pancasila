@@ -25,12 +25,14 @@
     const activeId = document.activeElement && document.activeElement.id;
     App.stopSpeaking();
     app.innerHTML = page(...r.params);
+    document.body.classList.toggle("kelas-mode", r.page === "kelas" && r.params.length > 0);
     nav.querySelectorAll("a[data-nav]").forEach((a) => {
       const on = a.dataset.nav === r.page;
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    nav.querySelectorAll("[data-group]").forEach((b) => b.classList.toggle("active", b.dataset.group.split(" ").includes(r.page)));
     const titleEl = app.querySelector("h1");
     document.title = (titleEl ? titleEl.textContent.trim() + " · " : "") + "JELAJAH Pancasila";
     let target = null;
@@ -40,9 +42,18 @@
     else if (o.focus) app.focus({ preventScroll: true });
   };
 
+  function closeMenus(except) {
+    nav.querySelectorAll("[data-action='toggle-menu']").forEach((b) => {
+      if (b === except) return;
+      b.setAttribute("aria-expanded", "false");
+      const menu = document.getElementById(b.getAttribute("aria-controls"));
+      if (menu) menu.hidden = true;
+    });
+  }
   function closeNav() {
     nav.classList.remove("open");
     navToggle.setAttribute("aria-expanded", "false");
+    closeMenus();
   }
 
   window.addEventListener("hashchange", () => {
@@ -53,8 +64,17 @@
 
   document.addEventListener("click", (e) => {
     const el = e.target.closest("[data-action]");
+    if (!e.target.closest(".nav-group")) closeMenus();
     if (!el) return;
     const name = el.dataset.action;
+    if (name === "toggle-menu") {
+      const open = el.getAttribute("aria-expanded") !== "true";
+      closeMenus(el);
+      el.setAttribute("aria-expanded", String(open));
+      const menu = document.getElementById(el.getAttribute("aria-controls"));
+      if (menu) menu.hidden = !open;
+      return;
+    }
     if (name === "toggle-nav") {
       const open = nav.classList.toggle("open");
       el.setAttribute("aria-expanded", String(open));
@@ -93,11 +113,36 @@
   });
 
   document.addEventListener("keydown", (e) => {
+    if (App.onKey && App.onKey(e)) return;
+    const openMenu = nav.querySelector("[data-action='toggle-menu'][aria-expanded='true']");
+    if (e.key === "Escape" && openMenu) {
+      closeMenus();
+      openMenu.focus();
+      return;
+    }
     if (e.key === "Escape" && nav.classList.contains("open")) {
       closeNav();
       navToggle.focus();
     }
   });
+
+  // ---------- PWA: bekerja tanpa internet dan dapat dipasang ----------
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    App.installPrompt = e;
+    const btn = document.getElementById("install-app");
+    if (btn) btn.hidden = false;
+  });
+  App.actions["install-app"] = async () => {
+    if (!App.installPrompt) return App.toast("Gunakan menu browser “Instal aplikasi” atau “Tambahkan ke layar utama”.");
+    App.installPrompt.prompt();
+    await App.installPrompt.userChoice;
+    App.installPrompt = null;
+    App.render();
+  };
 
   App.applySettings();
   if (!location.hash) history.replaceState(null, "", "#/beranda");

@@ -353,3 +353,33 @@ summary { cursor: pointer; font-weight: 600; }
 .data-table input, .data-table select { min-width: 120px; }
 .verdict { display: inline-flex; gap: 6px; align-items: center; }
 .locked-answer + .alert { margin-top: 14px; }
+.thumb { max-width: 160px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border); margin-top: 6px; display: block; }
+
+/* ---------- Mode Kelas (proyektor) ---------- */
+body.kelas-mode .site-header, body.kelas-mode .site-footer, body.kelas-mode .skip-link { display: none; }
+body.kelas-mode .container { max-width: none; padding: 20px 32px; }
+.kelas { font-size: 1.45rem; line-height: 1.5; }
+.kelas h1 { font-size: 2.4rem; color: var(--primary); margin: 0; }
+.kelas-top { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: flex-start; border-bottom: 3px solid var(--primary); padding-bottom: 12px; margin-bottom: 16px; }
+.kelas-timer-box { text-align: right; }
+.kelas-timer-box .timer { font-size: 3rem; display: block; }
+.kelas-siswa { background: var(--gold-soft); border-left: 6px solid var(--gold); padding: 10px 16px; border-radius: 10px; }
+.kelas-body { min-height: 40vh; }
+.kelas-body li { margin-bottom: 8px; }
+.kelas .clue-grid.big { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.kelas .clue p { font-size: 1.2rem; }
+.kelas .btn { font-size: 1rem; }
+.kelas-guru { font-size: 1rem; margin-top: 12px; }
+.kelas-nav { margin-top: 20px; }
+
+/* ---------- Menu "Alat Guru" ---------- */
+.nav-group { position: relative; }
+.nav-group-btn { font: inherit; font-size: 0.92rem; font-weight: 500; background: none; border: none; color: var(--text); padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.nav-group-btn:hover { background: var(--primary-soft); }
+.nav-group-btn.active { background: var(--primary); color: #fff; }
+.nav-menu { position: absolute; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; min-width: 180px; z-index: 30; }
+.nav-menu[hidden] { display: none; }
+@media (max-width: 900px) {
+  .nav-menu { position: static; box-shadow: none; border: none; padding-left: 16px; }
+  .nav-group-btn { width: 100%; text-align: left; padding: 12px; }
+}
