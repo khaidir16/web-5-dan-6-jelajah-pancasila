@@ -50,6 +50,22 @@ Semua data tersimpan di **localStorage** browser (kunci `jelajah.v1`, terpisah d
   Animasi hanya berjalan saat pindah halaman (bukan saat render ulang) dan otomatis mati bila "Kurangi animasi" aktif atau sistem meminta gerak dikurangi.
 - Mode kontras tinggi menimpa semua warna, gradien, dan motif.
 
+### Dukungan perangkat (Android & iOS)
+
+Diuji dengan emulasi Pixel 7, Galaxy S9+, Galaxy Tab S4 (Chromium) serta iPhone SE, iPhone 15 Pro Max, iPad Mini (WebKit, mesin Safari). Ini emulasi; uji di perangkat asli tetap disarankan.
+
+Perbedaan yang ditangani:
+
+| Hal | Android (Chrome) | iPhone/iPad (Safari) |
+|---|---|---|
+| Pasang aplikasi | Tombol "Pasang aplikasi" atau menu ⋮ → Instal aplikasi | Bagikan → Tambahkan ke Layar Utama (petunjuk tampil di Pengaturan) |
+| Penyimpanan data | Diminta permanen lewat `navigator.storage.persist()` | Safari dapat menghapus data situs yang 7 hari tidak dibuka; peringatan tampil di Pengaturan dan Portofolio |
+| Layar penuh Mode Kelas | Didukung | iPad memakai awalan webkit; di iPhone tombolnya disembunyikan |
+| Unduh berkas | Unduhan biasa | Saat dipasang di Layar Utama, berkas dibagikan lewat lembar Bagikan |
+| Poni & garis home | – | Area aman (`env(safe-area-inset-*)`) untuk header, toast, dan popup |
+
+Untuk semua perangkat sentuh: efek hover tidak "lengket" setelah diketuk, grid tidak meluber di layar 320 px, kolom isian 16 px (tidak memicu zoom di iOS), dan Mode Kelas bisa digeser kiri/kanan untuk pindah tahap.
+
 ### Lambang negara
 
 Website ini tidak menampilkan gambar resmi Garuda Pancasila. Pasal 52 UU No. 24 Tahun 2009 tidak mencantumkan website sebagai penggunaan yang diizinkan, dan Pasal 57 huruf d melarang penggunaan lambang negara di luar yang diatur. Ilustrasi di misi Garuda hanya penanda. Peserta didik diarahkan mengamati lambang yang wajib terpasang di ruang kelas (Pasal 51), dan website menautkan ke sumber luar untuk melihat gambar resminya.
@@ -69,7 +85,7 @@ Versi online: https://khaidir16.github.io/web-5-dan-6-jelajah-pancasila/ (GitHub
 
 Deploy ke hosting statis lain (Vercel, Netlify) juga bisa dengan mengunggah seluruh folder. Mode offline hanya aktif bila dibuka lewat `http://localhost` atau `https://`.
 
-**Setiap kali mengubah berkas, naikkan `VERSION` di `sw.js`** (mis. `jelajah-v5`) dan pastikan daftar `ASSETS` memuat semua berkas. Jika tidak, pengguna lama tetap memakai berkas dari cache.
+**Setiap kali mengubah berkas, naikkan `VERSION` di `sw.js`** (mis. `jelajah-v6`) dan pastikan daftar `ASSETS` memuat semua berkas. Jika tidak, pengguna lama tetap memakai berkas dari cache.
 
 ## Struktur
 
@@ -105,6 +121,9 @@ Memerlukan Python dengan paket `playwright` dan Chromium:
 
 ```bash
 python3 tests/test_app.py
+# Lintas perangkat (WebKit perlu `python3 -m playwright install webkit` beserta pustaka sistemnya):
+TEST_BROWSER=chromium TEST_DEVICE="Pixel 7" python3 tests/test_app.py
+TEST_BROWSER=webkit TEST_DEVICE="iPhone SE" python3 tests/test_app.py
 ```
 
 ## Catatan konten

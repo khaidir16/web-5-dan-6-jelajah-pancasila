@@ -1,7 +1,7 @@
 /* Service worker JELAJAH: semua berkas disimpan agar website tetap jalan tanpa internet.
  * Naikkan VERSION setiap kali ada berkas yang berubah agar cache lama dibersihkan. */
 const PREFIX = "jelajah-";
-const VERSION = PREFIX + "v4";
+const VERSION = PREFIX + "v5";
 const ASSETS = [
   "./",
   "./index.html",

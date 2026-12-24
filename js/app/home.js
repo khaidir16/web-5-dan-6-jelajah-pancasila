@@ -244,8 +244,11 @@
             <span class="hint">Fitur bacakan memakai suara bawaan browser; tidak ada teks yang dikirim ke server.</span></div>
           <h3>Pakai tanpa internet</h3>
           <p class="small">Setelah dibuka sekali lewat internet, JELAJAH tetap bisa dipakai tanpa sinyal dan dapat dipasang seperti aplikasi di HP/laptop.</p>
+          ${App.platform.ios && !App.platform.standalone ? `<p class="alert alert-info small" id="ios-install"><strong>iPhone/iPad:</strong> buka di Safari, ketuk tombol <strong>Bagikan</strong> (kotak dengan panah ke atas), lalu pilih <strong>Tambahkan ke Layar Utama</strong>.</p>` : ""}
+          ${App.platform.android && !App.platform.standalone && !App.installPrompt ? `<p class="small muted">Android: buka menu ⋮ di Chrome, lalu pilih <strong>Instal aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>.</p>` : ""}
           <p><button type="button" class="btn btn-secondary" id="install-app" data-action="install-app" ${App.installPrompt ? "" : "hidden"}>📲 Pasang aplikasi</button>
           <span class="small muted">${"serviceWorker" in navigator && /^https?:$/.test(location.protocol) ? (navigator.serviceWorker.controller ? "Mode offline aktif." : "Mode offline aktif setelah halaman dimuat ulang.") : "Mode offline memerlukan akses lewat http/https."}</span></p>
+          ${App.iosStorageNote()}
           <h3>Penyimpanan</h3>
           <p class="small">Data tersimpan di browser ini (± ${kb} KB). Data akan hilang jika riwayat/situs dihapus—cadangkan lewat <a href="#/portofolio">Portofolio</a>.</p>
         </section>

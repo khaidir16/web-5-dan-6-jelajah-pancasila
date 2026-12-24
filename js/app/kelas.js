@@ -157,11 +157,12 @@
       <p class="kelas-siswa"><strong>Aktivitas siswa:</strong> ${esc(s.siswa)}</p>
       <div class="kelas-body">${body}</div>
       <p id="kelas-live" class="sr-only" aria-live="polite"></p>
+      ${navigator.maxTouchPoints > 0 ? '<p class="small muted" style="margin:8px 0 0">Geser layar ke kiri/kanan untuk pindah tahap.</p>' : ""}
       <details class="kelas-guru"><summary>Catatan guru</summary><p>${esc(s.guru)}</p></details>
       <div class="kelas-nav row-between">
-        <button type="button" class="btn btn-secondary" data-action="kelas-stage" data-dir="-1" ${k.stage === 1 ? "disabled" : ""}>← Tahap sebelumnya</button>
-        <div class="row"><button type="button" class="btn btn-ghost" data-action="kelas-fullscreen">⛶ Layar penuh</button><a class="btn btn-ghost" href="#/kelas">✕ Keluar</a></div>
-        <button type="button" class="btn" data-action="kelas-stage" data-dir="1" ${k.stage === syntax.length ? "disabled" : ""}>Tahap berikutnya →</button>
+        <button type="button" class="btn btn-secondary" data-action="kelas-stage" data-dir="-1" aria-label="Tahap sebelumnya" ${k.stage === 1 ? "disabled" : ""}>← <span class="kn-full">Tahap sebelumnya</span><span class="kn-short">Sebelumnya</span></button>
+        <div class="row">${fsSupported() ? '<button type="button" class="btn btn-ghost" data-action="kelas-fullscreen">⛶ Layar penuh</button>' : ""}<a class="btn btn-ghost" href="#/kelas">✕ Keluar</a></div>
+        <button type="button" class="btn" data-action="kelas-stage" data-dir="1" aria-label="Tahap berikutnya" ${k.stage === syntax.length ? "disabled" : ""}><span class="kn-full">Tahap berikutnya</span><span class="kn-short">Berikutnya</span> →</button>
       </div></div>`;
   }
 
@@ -221,11 +222,37 @@
     }
     App.render({ focusSel: { toggle: "#timer-toggle", add: "#timer-add", reset: "#timer-reset" }[op] });
   };
+  // Safari iPad memakai awalan webkit; Safari iPhone tidak mendukung layar penuh untuk halaman, jadi tombolnya disembunyikan.
+  function fsSupported() {
+    const el = document.documentElement;
+    return Boolean(el.requestFullscreen || el.webkitRequestFullscreen);
+  }
   App.actions["kelas-fullscreen"] = () => {
     const d = document;
-    if (d.fullscreenElement) d.exitFullscreen();
-    else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => App.toast("Layar penuh tidak diizinkan browser.", true));
+    const el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      const p = req && req.call(el);
+      if (p && p.catch) p.catch(() => App.toast("Layar penuh tidak diizinkan browser.", true));
+    }
   };
+
+  // Geser kiri/kanan di layar sentuh untuk pindah tahap.
+  let touchStart = null;
+  document.addEventListener("touchstart", (e) => {
+    if (!currentKind() || e.touches.length !== 1) return;
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!touchStart || !currentKind()) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.x;
+    const dy = t.clientY - touchStart.y;
+    const fast = Date.now() - touchStart.t < 700;
+    touchStart = null;
+    if (fast && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest("input, textarea, select, .table-wrap")) goStage(dx < 0 ? 1 : -1);
+  }, { passive: true });
 
   App.onKey = function (e) {
     if (!currentKind()) return false;

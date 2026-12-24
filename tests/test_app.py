@@ -8,6 +8,7 @@ import http.server
 import json
 import os
 import socketserver
+import sys
 import tempfile
 import threading
 import unittest
@@ -22,9 +23,17 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class QuietServer(socketserver.ThreadingTCPServer):
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
+
+
 def start_server():
     handler = functools.partial(QuietHandler, directory=ROOT)
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+    # Multi-thread: WebKit menahan koneksi keep-alive sehingga server satu-thread bisa macet.
+    httpd = QuietServer(("127.0.0.1", 0), handler)
+    httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
 
@@ -35,7 +44,10 @@ class Base(unittest.TestCase):
         cls.httpd = start_server()
         cls.url = f"http://127.0.0.1:{cls.httpd.server_address[1]}/index.html"
         cls.pw = sync_playwright().start()
-        cls.browser = cls.pw.chromium.launch()
+        # TEST_BROWSER=webkit|chromium dan TEST_DEVICE="iPhone 15 Pro Max" untuk uji lintas perangkat.
+        cls.browser = getattr(cls.pw, os.environ.get("TEST_BROWSER", "chromium")).launch()
+        dev = os.environ.get("TEST_DEVICE")
+        cls.device = {k: v for k, v in cls.pw.devices[dev].items() if k != "default_browser_type"} if dev else {}
 
     @classmethod
     def tearDownClass(cls):
@@ -46,7 +58,7 @@ class Base(unittest.TestCase):
 
     def new_page(self, motion=False):
         # Uji fungsional memakai reduced motion agar tidak bergantung pada waktu animasi.
-        ctx = self.browser.new_context(accept_downloads=True, reduced_motion="no-preference" if motion else "reduce")
+        ctx = self.browser.new_context(**self.device, accept_downloads=True, reduced_motion="no-preference" if motion else "reduce")
         page = ctx.new_page()
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
@@ -628,7 +640,7 @@ class Animations(Base):
         ring = page.evaluate("() => { const c = document.querySelector('.ring .fg'); return [c.style.strokeDashoffset, c.getAttribute('stroke-dashoffset')]; }")
         self.assertAlmostEqual(float(ring[0].replace('px', '')), float(ring[1]), places=1)
         for y in range(0, 6000, 400):
-            page.mouse.wheel(0, 400)
+            page.evaluate("window.scrollBy(0, 400)")
             page.wait_for_timeout(60)
         page.wait_for_timeout(1500)
         self.assertEqual(page.locator("#app .reveal").count(), 0)
@@ -673,11 +685,32 @@ class Animations(Base):
         ctx.close()
 
 
+class Platform(Base):
+    def test_platform_specific_ui(self):
+        ctx, page = self.new_page()
+        ios = page.evaluate("App.platform.ios")
+        android = page.evaluate("App.platform.android")
+        page.goto(self.url + "#/pengaturan")
+        self.assertEqual(page.locator("#ios-storage").count(), 1 if ios else 0)
+        self.assertEqual(page.locator("#ios-install").count(), 1 if ios else 0)
+        if android:
+            self.assertIn("Instal aplikasi", page.inner_text("#app"))
+        page.goto(self.url + "#/kelas/disc/simbol-sila")
+        fs = page.evaluate("!!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)")
+        self.assertEqual(page.locator("button[data-action='kelas-fullscreen']").count(), 1 if fs else 0)
+        # Halaman tidak boleh lebih lebar dari layar (memicu zoom-out di HP).
+        for route in ["beranda", "dosen", "materi", "kelas", "pengaturan", "kelas/inq/rumah"]:
+            page.goto(self.url + "#/" + route)
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), page.viewport_size["width"], route)
+        self.assertEqual(self.errors, [])
+        ctx.close()
+
+
 class Offline(Base):
     def test_works_offline(self):
         ctx, page = self.new_page()
         page.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)")
-        page.wait_for_function("caches.open('jelajah-v4').then(c => c.keys()).then(k => k.length >= 20)")
+        page.wait_for_function("caches.open('jelajah-v5').then(c => c.keys()).then(k => k.length >= 20)")
         page.evaluate("caches.open('prakarsa-v2').then(c => c.put('/x', new Response('x')))")
         page.goto(self.url.replace("index.html", "manifest.webmanifest"))
         page.goto(self.url)

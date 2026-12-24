@@ -31,9 +31,11 @@
     garuda: `<svg viewBox="0 0 220 200" role="img" aria-label="Ilustrasi Garuda dengan pertanyaan jumlah bulu">
       <circle cx="110" cy="95" r="80" fill="#fbf3dc" stroke="#c99a1c" stroke-width="4"/>
       <text x="110" y="125" text-anchor="middle" font-size="90">🦅</text>
-      <text x="22" y="60" font-size="14" font-weight="700" fill="#0a4a40">sayap: ?</text>
-      <text x="150" y="40" font-size="14" font-weight="700" fill="#0a4a40">leher: ?</text>
-      <text x="150" y="170" font-size="14" font-weight="700" fill="#0a4a40">ekor: ?</text>
+      <g font-size="13" font-weight="700" fill="#0a4a40">
+        <rect x="4" y="44" width="76" height="24" rx="12" fill="#fff" stroke="#c99a1c"/><text x="42" y="61" text-anchor="middle">sayap: ?</text>
+        <rect x="140" y="12" width="76" height="24" rx="12" fill="#fff" stroke="#c99a1c"/><text x="178" y="29" text-anchor="middle">leher: ?</text>
+        <rect x="140" y="150" width="76" height="24" rx="12" fill="#fff" stroke="#c99a1c"/><text x="178" y="167" text-anchor="middle">ekor: ?</text>
+      </g>
       <rect x="45" y="178" width="130" height="18" rx="9" fill="#fff" stroke="#222"/>
       <text x="110" y="191" text-anchor="middle" font-size="11" font-style="italic">B… T… I…</text></svg>`,
     perilaku: `<svg viewBox="0 0 240 170" role="img" aria-label="Album foto perilaku sehari-hari">

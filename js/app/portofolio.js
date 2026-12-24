@@ -79,7 +79,7 @@
         <div><p class="muted small">Nilai akhir</p><p class="stat">${fb.nilaiAkhir !== null && fb.nilaiAkhir !== undefined ? esc(fb.nilaiAkhir) + " (" + esc(fb.huruf) + ")" : "–"}</p></div></div>
         ${fb.catatan ? block("Catatan dosen", fb.catatan) : ""}</section>`
       : "";
-    return `<div class="page-head"><h1>Portofolio</h1><p>Ringkasan seluruh kegiatan. Ekspor berkas portofolio (.json) untuk dikirim ke dosen, lalu impor berkas umpan balik dari dosen.</p></div>
+    return `<div class="page-head"><h1>Portofolio</h1><p>Ringkasan seluruh kegiatan. Ekspor berkas portofolio (.json) untuk dikirim ke dosen, lalu impor berkas umpan balik dari dosen.</p></div>${App.iosStorageNote()}
       <div class="grid grid-2">
         <section class="card"><h2>Identitas</h2>${
           p.nama && p.nim

@@ -98,6 +98,7 @@
 
   App.save = function () {
     App.state.updatedAt = new Date().toISOString();
+    App.requestPersist();
     if (App.checkBadges) App.checkBadges();
     return writeJSON(KEY, App.state);
   };
@@ -206,8 +207,37 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (el.className = "toast"), 3500);
   };
+  // ---------- Platform (beberapa perilaku iOS berbeda dari Android/desktop) ----------
+  const ua = navigator.userAgent || "";
+  App.platform = {
+    ios: /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
+    android: /Android/i.test(ua),
+    standalone: navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
+  };
+
+  /** Minta penyimpanan permanen agar data tidak dihapus otomatis oleh browser saat ruang penyimpanan sempit. */
+  App.requestPersist = function () {
+    if (App.persistAsked || !(navigator.storage && navigator.storage.persist)) return;
+    App.persistAsked = true;
+    navigator.storage.persist().catch(() => {});
+  };
+
+  /** Safari menghapus data situs yang tidak dibuka 7 hari kecuali situs dipasang di layar utama. */
+  App.iosStorageNote = () =>
+    App.platform.ios && !App.platform.standalone
+      ? `<p class="alert alert-warn small" id="ios-storage"><strong>Pengguna iPhone/iPad:</strong> Safari dapat menghapus data website yang tidak dibuka selama 7 hari. Pasang JELAJAH di Layar Utama dan ekspor portofolio secara berkala sebagai cadangan.</p>`
+      : "";
+
   App.download = function (filename, content, mime) {
     const blob = new Blob([content], { type: mime || "application/octet-stream" });
+    // Aplikasi iOS yang dipasang di layar utama tidak selalu bisa mengunduh lewat tautan; pakai lembar Bagikan.
+    if (App.platform.ios && App.platform.standalone && typeof File === "function" && navigator.canShare) {
+      const file = new File([blob], filename, { type: blob.type });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: filename }).catch(() => {});
+        return;
+      }
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
